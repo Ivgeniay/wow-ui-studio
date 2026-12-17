@@ -5,7 +5,7 @@ local chat, frames, button = {}, {}
 SlashCmdList, UIParent, BOOKTYPE_SPELL = {}, {}, "spell"
 DEFAULT_CHAT_FRAME = {AddMessage = function(_, msg) table.insert(chat, msg) end}
 function GetBuildInfo() return "3.3.5", "12340" end
-function GetAddOnMetadata() return "0.1.0" end
+function GetAddOnMetadata() return "0.2.0" end
 function InCombatLockdown() return combat end
 function GetSpellInfo(id) return unpack(spells[id] or {}) end
 function GetSpellName(i, kind) assert(kind == "spell") return book[i] end
@@ -67,7 +67,7 @@ local function click(side, target)
 end
 
 login()
-assert(not button)
+assert(not button and not WoWUIStudioDB and not WoWUIStudio.Project.Get())
 combat = false
 fire("PLAYER_REGEN_ENABLED")
 fire("PLAYER_ENTERING_WORLD")
@@ -119,4 +119,15 @@ assert(button.x == 9 and button.y == -12 and button.width == 48 and button.heigh
 WoWUIStudioDB = {schemaVersion=1, x="bad", size=-2}
 login()
 assert(button.x == 0 and button.y == 200 and button.width == 64)
+assert(WoWUIStudioDB.x == "bad" and not WoWUIStudioDB.project)
+local future = {schemaVersion=99}
+WoWUIStudioDB = {schemaVersion=1, x=9, y=12, size=48, project=future}
+login()
+assert(button.width == 48 and WoWUIStudioDB.project == future and not WoWUIStudio.Project.Get())
+SlashCmdList.WOWUISTUDIO("core")
+assert(chat[#chat]:find("unsupported project schema"))
+WoWUIStudioDB = nil
+login()
+SlashCmdList.WOWUISTUDIO("core")
+assert(chat[#chat]:find("0.2.0",1,true) and chat[#chat]:find("готов") and chat[#chat]:find("1/1"))
 print("Runtime mocks OK")

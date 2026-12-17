@@ -56,7 +56,7 @@ function studio.Refresh()
 end
 
 function studio.CreateButton()
-    local db = WoWUIStudioDB
+    local db = studio.ButtonSettings()
     local button = CreateFrame("Button", "WoWUIStudioHunterButton", UIParent, "SecureActionButtonTemplate")
     studio.button = button
     button:SetWidth(db.size)

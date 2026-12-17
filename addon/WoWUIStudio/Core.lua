@@ -8,7 +8,12 @@ local function log(message)
 end
 
 SLASH_WOWUISTUDIO1 = "/wuis"
-SlashCmdList.WOWUISTUDIO = function()
+SlashCmdList.WOWUISTUDIO = function(message)
+    if message and message:match("%S") then
+        local result, err = studio.Command(message)
+        log(result or err)
+        return
+    end
     local client, build = GetBuildInfo()
     log("клиент " .. client .. " (" .. build .. ")" ..
         ", инициализация " .. (studio.ready and "завершена" or "ожидается") ..
@@ -23,7 +28,7 @@ events:SetScript("OnEvent", function(self, event, unit)
     if event == "UNIT_AURA" and unit ~= "target" then return end
     if not studio.ready then
         if InCombatLockdown() then return end
-        studio.InitStorage()
+        local ok, err = studio.Storage.Load()
         studio.CreateButton()
         studio.ready = true
         self:UnregisterEvent("PLAYER_LOGIN")
@@ -32,7 +37,7 @@ events:SetScript("OnEvent", function(self, event, unit)
         self:RegisterEvent("UNIT_AURA")
         self:RegisterEvent("SPELLS_CHANGED")
         self:RegisterEvent("PLAYER_ENTERING_WORLD")
-        log("инициализация завершена. /wuis")
+        log(ok and "инициализация завершена. /wuis" or ("Runtime: " .. err))
     end
     if event == "PLAYER_REGEN_DISABLED" then
         studio.UpdateIcon(true)

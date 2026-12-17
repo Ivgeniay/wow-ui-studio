@@ -1,8 +1,12 @@
 ## Interface: 30300
 ## Title: WoWUIStudio
-## Version: 0.1.0
+## Version: 0.2.0
 ## SavedVariables: WoWUIStudioDB
 
 Core.lua
+Model.lua
+Transform.lua
+Runtime.lua
 Storage.lua
+Commands.lua
 HunterButton.lua

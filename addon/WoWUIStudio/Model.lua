@@ -1,0 +1,109 @@
+local studio = WoWUIStudio
+local M, C, types = {}, {}, {}
+studio.Model, studio.Components = M, C
+
+-- Copy only plain trees. Reject aliases too, since SavedVariables cannot preserve them.
+function M.copy(value, seen)
+    local kind = type(value)
+    if kind == "string" or kind == "boolean" then return value end
+    if kind == "number" then
+        assert(value > -math.huge and value < math.huge, "non-finite number")
+        return value
+    end
+    assert(kind == "table" and getmetatable(value) == nil, "expected plain data")
+    seen = seen or {}
+    assert(not seen[value], "cycle or shared table")
+    seen[value] = true
+    local result = {}
+    for key, item in pairs(value) do
+        assert(type(key) == "string" or
+            (type(key) == "number" and key >= 1 and key % 1 == 0), "invalid key")
+        result[key] = M.copy(item, seen)
+    end
+    return result
+end
+
+function C.GetType(key)
+    local t = types[key]
+    if not t then return nil, "unknown component " .. tostring(key) end
+    return {defaults=t.defaults, validate=t.validate, create=t.create}
+end
+
+function C.Register(key, spec)
+    if InCombatLockdown() then return nil, "Combat Lockdown" end
+    if type(key) ~= "string" or key == "" or type(spec) ~= "table" or
+       type(spec.defaults) ~= "function" or type(spec.validate) ~= "function" or
+       type(spec.create) ~= "function" then return nil, "invalid component contract" end
+    if types[key] then return nil, "duplicate type " .. key end
+    types[key] = {defaults=spec.defaults, validate=spec.validate, create=spec.create}
+    return true
+end
+
+local function array(list)
+    assert(type(list) == "table", "expected array")
+    local count = 0
+    for k in pairs(list) do
+        assert(type(k) == "number" and k >= 1 and k <= #list and k % 1 == 0, "invalid array")
+        count = count + 1
+    end
+    assert(count == #list, "sparse array")
+    return ipairs(list)
+end
+
+function M.index(project)
+    assert(type(project) == "table" and project.schemaVersion == 1, "unsupported project schema")
+    local index = {ids={}, scenes={}, objects={}, components={}, owner={}, order={}}
+    local function record(item, group)
+        assert(type(item) == "table" and type(item.id) == "string" and item.id ~= "", "invalid ID")
+        assert(not index.ids[item.id], "duplicate ID " .. item.id)
+        index.ids[item.id] = true
+        if group then
+            assert(type(item.enabled) == "boolean", "invalid enabled")
+            group[item.id] = item
+        end
+        if group ~= index.components then assert(type(item.name) == "string", "invalid name") end
+    end
+    record(project)
+    for _, scene in array(project.scenes) do
+        record(scene, index.scenes)
+        local order, visiting, done = {}, {}, {}
+        index.order[scene.id] = order
+        for _, obj in array(scene.objects) do
+            record(obj, index.objects)
+            index.owner[obj.id] = scene
+            for i, c in array(obj.components) do
+                record(c, index.components)
+                index.owner[c.id] = obj
+                assert((i == 1) == (c.type == "Transform"), "exactly one Transform required first")
+                assert(i ~= 1 or c.enabled, "Transform must be enabled")
+                local spec = assert(C.GetType(c.type))
+                assert(type(c.properties) == "table", "invalid properties")
+                local ok, err = spec.validate(M.copy(c.properties))
+                assert(ok, err or ("invalid properties for " .. c.type))
+            end
+            assert(obj.components[1], "missing Transform")
+        end
+        local function visit(obj)
+            if done[obj] then return end
+            assert(not visiting[obj], "parent cycle")
+            visiting[obj] = true
+            if obj.parentId ~= nil then
+                local parent = index.objects[obj.parentId]
+                assert(parent and index.owner[parent.id] == scene, "invalid parent")
+                visit(parent)
+            end
+            order[#order+1], done[obj] = obj, true
+        end
+        for _, obj in ipairs(scene.objects) do visit(obj) end
+    end
+    return index
+end
+
+function M.component(id, key, patch)
+    local spec = assert(C.GetType(key))
+    local props = M.copy(spec.defaults())
+    if patch ~= nil then
+        for k, v in pairs(M.copy(patch)) do props[k] = v end
+    end
+    return {id=id, type=key, enabled=true, properties=props}
+end

@@ -1,10 +1,234 @@
-function WoWUIStudio.InitStorage()
+local studio = WoWUIStudio
+local M, R, apply = studio.Model, studio.Runtime, studio.ApplyScene
+local P, S = {}, {}
+studio.Project, studio.Storage, studio.ApplyScene = P, S, nil
+local project, database, busy, lastError, persisted
+local serial = 0
+
+local function fail(err)
+    lastError = tostring(err)
+    return nil, lastError
+end
+studio.CoreError = fail
+function S.LastError() return lastError end
+
+local function guarded(fn)
+    if InCombatLockdown() then return fail("Combat Lockdown") end
+    if busy then return fail("Runtime busy") end
+    busy = true
+    local ok, result = pcall(fn)
+    busy = false
+    if not ok then return fail(result) end
+    return result
+end
+
+function studio.ButtonSettings()
     local db = WoWUIStudioDB
-    if type(db) ~= "table" or db.schemaVersion ~= 1 then
-        db = { schemaVersion = 1 }
+    if type(db) ~= "table" or getmetatable(db) ~= nil then db = {} end
+    local function number(n, fallback)
+        if type(n) == "number" and n > -math.huge and n < math.huge then return n end
+        return fallback
     end
-    if type(db.x) ~= "number" then db.x = 0 end
-    if type(db.y) ~= "number" then db.y = 200 end
-    if type(db.size) ~= "number" or db.size <= 0 then db.size = 64 end
-    WoWUIStudioDB = db
+    local size = number(db.size, 64)
+    return {x=number(db.x, 0), y=number(db.y, 200), size=size > 0 and size or 64}
+end
+
+function P.Get()
+    if project then return M.copy(project) end
+    return nil, "Runtime unavailable"
+end
+function P.Validate(data)
+    local ok, err = pcall(function() M.index(M.copy(data)) end)
+    if not ok then return nil, tostring(err) end
+    return true
+end
+
+local function save(data)
+    persisted = M.copy(data)
+    database.project = persisted
+    project = data
+    return true
+end
+
+function S.Load()
+    return guarded(function()
+        if project then return true end
+        if not studio.Components.GetType("Transform") then assert(studio.RegisterTransform()) end
+        local db = WoWUIStudioDB
+        if db == nil then
+            db = studio.ButtonSettings()
+            db.schemaVersion = 1
+        end
+        assert(type(db) == "table" and getmetatable(db) == nil and db.schemaVersion == 1,
+            "unsupported WoWUIStudioDB schema")
+        local settings = studio.ButtonSettings()
+        assert(db.x == settings.x and db.y == settings.y and db.size == settings.size,
+            "invalid button settings")
+        local data = db.project
+        if data == nil then
+            data = {schemaVersion=1, id="project-default", name="Default",
+                scenes={{id="scene-main", name="Main", enabled=true, objects={}}}}
+        end
+        data = M.copy(data)
+        local index = M.index(data)
+        database, WoWUIStudioDB = db, db
+        save(data)
+        local failure
+        for _, scene in ipairs(data.scenes) do
+            if scene.enabled then
+                local ok, err = apply(scene.id, index.order[scene.id])
+                if not ok then failure = scene.id .. ": " .. err end
+            end
+        end
+        if failure then error(failure) end
+        return true
+    end)
+end
+
+local function checkStorage()
+    assert(project and database == WoWUIStudioDB and database.schemaVersion == 1, "Runtime unavailable")
+    assert(database.project == persisted, "SavedVariables project replaced")
+end
+
+function S.Save()
+    return guarded(function()
+        checkStorage()
+        return save(project)
+    end)
+end
+
+local function newId(index, prefix)
+    local id
+    repeat
+        serial = serial + 1
+        id = prefix .. "-" .. serial
+    until not index.ids[id]
+    return id
+end
+
+local function remove(list, id)
+    for i, item in ipairs(list) do
+        if item.id == id then table.remove(list, i) return end
+    end
+    error("unknown ID " .. tostring(id))
+end
+
+-- Edit an isolated candidate, validate it, apply one scene, then publish both copies.
+local function edit(change)
+    return guarded(function()
+        checkStorage()
+        local data = M.copy(project)
+        local id, result, changed = change(data, M.index(data))
+        local index = M.index(data)
+        local scene = index.scenes[id]
+        local order = scene and scene.enabled and index.order[id] or nil
+        local ok, err = apply(id, order, changed)
+        if not ok then error(err) end
+        save(data)
+        return result or true
+    end)
+end
+
+function P.CreateScene(name)
+    return edit(function(data, idx)
+        local id = newId(idx, "scene")
+        table.insert(data.scenes, {id=id, name=name, enabled=false, objects={}})
+        return id, id
+    end)
+end
+function P.RemoveScene(id)
+    return edit(function(data)
+        remove(data.scenes, id)
+        return id
+    end)
+end
+
+local function setLoaded(id, value)
+    return edit(function(_, idx)
+        assert(idx.scenes[id], "unknown scene").enabled = value
+        return id
+    end)
+end
+function R.LoadScene(id) return setLoaded(id, true) end
+function R.UnloadScene(id) return setLoaded(id, false) end
+
+function P.CreateObject(sceneId, name, parentId, props)
+    return edit(function(_, idx)
+        local scene = assert(idx.scenes[sceneId], "unknown scene")
+        local id = newId(idx, "object")
+        local transform = M.component(newId(idx, "component"), "Transform", props)
+        table.insert(scene.objects, {id=id, name=name, parentId=parentId,
+            enabled=true, components={transform}})
+        return sceneId, id
+    end)
+end
+
+function P.RemoveObject(id)
+    return edit(function(_, idx)
+        assert(idx.objects[id], "unknown object")
+        local scene = idx.owner[id]
+        local deleted = {[id]=true}
+        for _, obj in ipairs(idx.order[scene.id]) do
+            if deleted[obj.parentId] then deleted[obj.id] = true end
+        end
+        for i = #scene.objects, 1, -1 do
+            if deleted[scene.objects[i].id] then table.remove(scene.objects, i) end
+        end
+        return scene.id
+    end)
+end
+
+function P.SetParent(id, parent)
+    return edit(function(_, idx)
+        local obj = assert(idx.objects[id], "unknown object")
+        local changed = obj.parentId ~= parent and id or nil
+        obj.parentId = parent
+        return idx.owner[id].id, true, changed
+    end)
+end
+function P.SetObjectEnabled(id, enabled)
+    return edit(function(_, idx)
+        assert(idx.objects[id], "unknown object").enabled = enabled
+        return idx.owner[id].id
+    end)
+end
+function P.AddComponent(id, key, props)
+    return edit(function(_, idx)
+        local obj = assert(idx.objects[id], "unknown object")
+        local cid = newId(idx, "component")
+        table.insert(obj.components, M.component(cid, key, props))
+        return idx.owner[id].id, cid
+    end)
+end
+
+local function componentEdit(id, update)
+    return edit(function(_, idx)
+        local c = assert(idx.components[id], "unknown component")
+        local owner = idx.owner[id]
+        local changed = update(c, owner)
+        return idx.owner[owner.id].id, true, changed
+    end)
+end
+function P.RemoveComponent(id)
+    return componentEdit(id, function(_, owner) remove(owner.components, id) end)
+end
+function P.SetComponentEnabled(id, enabled)
+    return componentEdit(id, function(c) c.enabled = enabled end)
+end
+function P.SetComponentProperties(id, patch)
+    return componentEdit(id, function(c)
+        for k, v in pairs(M.copy(patch)) do c.properties[k] = v end
+        return id
+    end)
+end
+
+function studio.CreateSmokeScene()
+    return edit(function(data)
+        local scene = {id="wuis-smoke", name="WUIS Smoke", enabled=false, objects={{
+            id="wuis-probe", name="Probe", enabled=true,
+            components={M.component("wuis-position", "Transform", {x=137})}
+        }}}
+        table.insert(data.scenes, scene)
+        return scene.id, scene.id
+    end)
 end
