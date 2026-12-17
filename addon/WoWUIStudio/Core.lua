@@ -1,0 +1,44 @@
+WoWUIStudio = {}
+local studio = WoWUIStudio
+local events = CreateFrame("Frame")
+local version = GetAddOnMetadata("WoWUIStudio", "Version")
+
+local function log(message)
+    DEFAULT_CHAT_FRAME:AddMessage("WoWUIStudio " .. version .. " — " .. message)
+end
+
+SLASH_WOWUISTUDIO1 = "/wuis"
+SlashCmdList.WOWUISTUDIO = function()
+    local client, build = GetBuildInfo()
+    log("клиент " .. client .. " (" .. build .. ")" ..
+        ", инициализация " .. (studio.ready and "завершена" or "ожидается") ..
+        ", кнопка " .. (studio.button and "создана" or "отсутствует") ..
+        ", SavedVariables " .. (type(WoWUIStudioDB) == "table" and "есть" or "нет") ..
+        ", Combat Lockdown " .. (InCombatLockdown() and "да" or "нет"))
+end
+
+events:RegisterEvent("PLAYER_LOGIN")
+events:RegisterEvent("PLAYER_REGEN_ENABLED")
+events:SetScript("OnEvent", function(self, event, unit)
+    if event == "UNIT_AURA" and unit ~= "target" then return end
+    if not studio.ready then
+        if InCombatLockdown() then return end
+        studio.InitStorage()
+        studio.CreateButton()
+        studio.ready = true
+        self:UnregisterEvent("PLAYER_LOGIN")
+        self:RegisterEvent("PLAYER_REGEN_DISABLED")
+        self:RegisterEvent("PLAYER_TARGET_CHANGED")
+        self:RegisterEvent("UNIT_AURA")
+        self:RegisterEvent("SPELLS_CHANGED")
+        self:RegisterEvent("PLAYER_ENTERING_WORLD")
+        log("инициализация завершена. /wuis")
+    end
+    if event == "PLAYER_REGEN_DISABLED" then
+        studio.UpdateIcon(true)
+    elseif event == "UNIT_AURA" or event == "PLAYER_TARGET_CHANGED" then
+        studio.UpdateIcon(InCombatLockdown())
+    else
+        studio.Refresh()
+    end
+end)
