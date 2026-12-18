@@ -6,4 +6,4 @@
 - 8acdd76 — редактор, интеграция, тесты, версия, сборка и задание.
 - docs: document STEP 04 visual editor and operator acceptance — документация и отчёты. Хеш доступен через `git log --oneline main..HEAD`.
 
-STEP 04 в main не слит. Remote отсутствует, push не выполнялся. ZIP в игнорируемом artifacts. Git использовал локальную идентификацию автора.
+Оператор принял c8c92a4, 21/21 PASS. Ветка готова к fast-forward в main. Remote отсутствует, push не выполнялся. ZIP в игнорируемом artifacts. Git использовал локальную идентификацию автора.

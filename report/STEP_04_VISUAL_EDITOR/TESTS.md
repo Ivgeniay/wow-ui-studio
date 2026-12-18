@@ -23,4 +23,4 @@ Editor использует расширение mock из components.lua. Пр�
 
 ## Игровая приёмка
 
-NOT TESTED. Оператор проверяет в Chrome/macOS фактическую отрисовку, прокрутку, Escape, hit-test, физические клики и клавиши, заклинания, предмет, макрос, cooldown, Combat Lockdown, taint, blocked action, сохранения и стабильность по README. Mock задаёт исходные координаты и не воспроизводит движок раскладки WoW.
+Оператор подтвердил 21/21 PASS для 0.4.0 в Lasthavens.
