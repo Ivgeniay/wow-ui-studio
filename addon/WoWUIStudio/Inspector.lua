@@ -1,0 +1,162 @@
+local w=WoWUIStudio
+local E,P,R=w.Editor,w.Project,w.Runtime
+local button,line=E.button,E.line
+local order={
+    Transform="x y width height scale anchor relativeAnchor",
+    Texture="sourceType path spellId layer color",
+    Text="text font horizontal vertical color",
+    SecureAction="left right shiftLeft", Button="left right",
+    Cooldown="spellId", KeyBinding="key mouseButton",
+    ProgressBar="min max value orientation fillColor backgroundColor"
+}
+local payload={spell="spellId",item="itemId",macro="text"}
+
+local function preview(p,key,id)
+    local name,icon
+    local n=tonumber(id)
+    if n and n>0 and n<=2147483647 and n%1==0 then
+        if key=="spellId" then
+            local title,_,texture=GetSpellInfo(n)
+            name,icon=title,texture
+        elseif GetItemInfo then
+            name=GetItemInfo(n)
+            icon=select(10,GetItemInfo(n))
+        end
+    end
+    line(p,(icon and "|T"..icon..":18|t " or "")..(name or "Нет данных в клиенте"))
+end
+
+local function form(p,c)
+    local fields=w.Components.GetType(c.type).fields
+    local draft=E.draft or w.Model.copy(c.properties)
+    E.draft=draft
+    local readers={}
+    local function collect()
+        for _,read in ipairs(readers) do read() end
+    end
+    local function input(target,key,x,width,multi,numeric)
+        local box=E.box(p,x,width,target[key],multi)
+        readers[#readers+1]=function()
+            local value=box:GetText()
+            target[key]=numeric and tonumber(value) or value
+        end
+    end
+    local function choice(title,current,options,set)
+        button(p,5,121,title)
+        button(p,129,192,tostring(current).."  >",function()
+            collect()
+            for i,v in ipairs(options) do
+                if current==v then set(options[i%#options+1]) break end
+            end
+            E.refresh()
+        end,true)
+        p.y=p.y+28
+    end
+    for key in order[c.type]:gmatch("%w+") do
+        local f,v=fields[key],draft[key]
+        if f.enum then
+            choice(f.label,v,f.enum,function(option) draft[key]=option end)
+        elseif f.type=="boolean" then
+            line(p,(v and "[x] " or "[ ] ")..f.label,function()
+                collect() draft[key]=not v E.refresh()
+            end,v)
+        elseif f.type=="action" then
+            choice(f.label,v.type,f.choices,function(option)
+                local a={type=option}
+                if payload[option] then a[payload[option]]="" end
+                draft[key]=a
+            end)
+            local prop=payload[v.type]
+            if prop=="text" then
+                input(v,prop,5,316,true)
+                p.y=p.y+88
+            elseif prop then
+                button(p,5,121,prop)
+                input(v,prop,129,192,false,true)
+                p.y=p.y+28
+                preview(p,prop,v[prop])
+            end
+        elseif f.type=="color" then
+            button(p,5,250,f.label.." • R G B A")
+            local sample=button(p,258,63,"")
+            local function channel(i) return math.max(0,math.min(1,tonumber(v[i]) or 0)) end
+            E.tint(sample,channel(1),channel(2),channel(3),channel(4))
+            p.y=p.y+28
+            for i=1,4 do input(v,i,5+(i-1)*80,76,false,true) end
+            p.y=p.y+28
+        elseif key=="text" then
+            line(p,f.label)
+            input(draft,key,5,316,true)
+            p.y=p.y+88
+        else
+            button(p,5,121,f.label)
+            input(draft,key,129,192,false,f.type=="number")
+            p.y=p.y+28
+            if key=="spellId" then preview(p,key,v) end
+        end
+    end
+    local errorRow=button(p,5,316,"")
+    p.y=p.y+28
+    local function fail(reason)
+        errorRow.tip=tostring(reason)
+        errorRow.text:SetText("|cffff9777"..errorRow.tip)
+        E.note(errorRow.tip)
+    end
+    E.apply=function()
+        collect()
+        local ok,err=w.Components.GetType(c.type).validate(draft)
+        if not ok then return fail(err) end
+        if c.type=="KeyBinding" then
+            ok,err=R.CheckKey(draft.key,c.id)
+            if not ok then return fail(err) end
+        end
+        E.change(P.SetComponentProperties,false,c.id,draft)
+    end
+    button(p,5,155,"Применить",E.apply,true)
+    button(p,164,157,"Отмена",E.cancel)
+    p.y=p.y+32
+end
+
+function E.components(p,o)
+    line(p,"+ Компонент",function()
+        E.menu=E.menu~="add" and "add" or nil
+        E.draft=nil
+        E.refresh()
+        if E.menu then E.escape:Show() end
+    end,true)
+    if E.menu=="add" then
+        for _,key in ipairs(w.Components.List()) do
+            if order[key] and key~="Transform" then
+                line(p,key,function()
+                    E.component=key
+                    E.change(P.AddComponent,false,o.id,key)
+                end)
+            end
+        end
+        return
+    end
+    for _,c in ipairs(o.components) do
+        local expanded=E.component==c.type
+        button(p,5,175,(expanded and "- " or "+ ")..c.type,function()
+            E.component=not expanded and c.type or nil
+            E.draft=nil
+            E.refresh()
+        end,expanded)
+        if c.type~="Transform" then
+            button(p,183,65,c.enabled and "[x] Вкл" or "[ ] Выкл",function()
+                E.change(P.SetComponentEnabled,false,c.id,not c.enabled)
+            end)
+            button(p,251,70,"Удалить",function() E.change(P.RemoveComponent,false,c.id) end)
+        end
+        p.y=p.y+28
+        if expanded and order[c.type] then
+            if c.type=="KeyBinding" then
+                local actual=R.GetComponent(c.id)
+                local ok,reason=R.CheckKey(c.properties.key,c.id)
+                line(p,reason or (c.properties.key=="" and "Пустая клавиша • снято" or
+                    (actual and actual.active and "Приостановлено до Play" or "Проверьте сцену, объект и SecureAction")))
+            end
+            form(p,c)
+        end
+    end
+end

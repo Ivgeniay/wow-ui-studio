@@ -40,6 +40,7 @@ events:SetScript("OnEvent", function(self, event, unit)
         self:RegisterEvent("PLAYER_ENTERING_WORLD")
         log(ok and "инициализация завершена. /wuis" or ("Runtime: " .. err))
     end
+    if studio.Editor then studio.Editor.event(event) end
     if event == "PLAYER_REGEN_DISABLED" then
         studio.UpdateIcon(true)
     elseif event == "UNIT_AURA" or event == "PLAYER_TARGET_CHANGED" then

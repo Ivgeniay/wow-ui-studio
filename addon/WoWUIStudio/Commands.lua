@@ -28,6 +28,8 @@ local function status(data)
 end
 
 function studio.Command(message)
+    if message:match("^%s*edit%s*$") then return studio.Editor.toggle() end
+    if message:match("^%s*play%s*$") then return studio.Editor.close() end
     local data, err = P.Get()
     if message:match("^%s*components%s*$") then return table.concat(studio.Components.List(),", ") .. " | " .. status(data) end
     if message:match("^%s*demo%s") then return studio.DemoCommand(message) end

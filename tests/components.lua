@@ -90,6 +90,11 @@ local function boot()
     w.RestoreDemo()
     return ok,err
 end
+if ... == "editor" then
+    return {boot=boot,methods=methods,frames=function() return frames end,
+        combat=function(on) combat=on end, fault=function(value) fault=value end,
+        overrides=function() return overrides end, game=function() return game end}
+end
 local function transform(id)
     return {id=id,type="Transform",enabled=true,properties={x=17,y=2,width=33,height=60,
         anchor="LEFT",relativeAnchor="RIGHT",scale=1}}

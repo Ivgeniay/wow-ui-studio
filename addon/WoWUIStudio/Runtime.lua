@@ -135,7 +135,7 @@ function R.Geometry(id)
     local obj = objects[id]
     local f = obj and obj.frame
     if not f then return end
-    local x,y,w,h = f:GetRect()
+    local x,y,w,h = f:GetLeft(),f:GetBottom(),f:GetWidth(),f:GetHeight()
     if not x or not y or not w or not h then return end
     local s = f:GetEffectiveScale()
     return {x=x*s,y=y*s,width=w*s,height=h*s,scale=s,
