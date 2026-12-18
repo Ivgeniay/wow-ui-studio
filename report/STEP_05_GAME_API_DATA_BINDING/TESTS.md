@@ -30,6 +30,4 @@ Lua и luac 5.1.5 из /tmp/wuisbuild/lua-5.1.5/src, Python 3, команды и
 
 ## Lasthavens
 
-Все строки [игрового шаблона](../../README.md#шаблон-оператора) имеют статус **NOT TESTED**. Локальные сценарии используют Lua mock. Реальный клиент, отображение, taint, загрузка TGA, физические действия и сохранение между перезапусками страницы требуют оператора.
-
-EXPERIMENT: Custom texture — NOT TESTED.
+Оператор принял STEP 05, **21/21 PASS**. Запись TextureProbe найдена в каталоге. Отрисовка L и ромба отдельно не подтверждена, EXPERIMENT: Custom texture — NOT TESTED.
