@@ -34,9 +34,9 @@ function studio.Command(message)
         if ok then return result,err end
         return nil,tostring(result)
     end
-    if message=="graphs" then return studio.GraphRuntime.Report() end
+    if message=="graphs" then return studio.Editor.graphSnapshot() end
     local behavior=message:match("^graphs%s+(%S+)$")
-    if behavior then return studio.GraphRuntime.Report(behavior) end
+    if behavior then return studio.Editor.graphSnapshot(behavior) end
     if message:match("^%s*resetui%s*$") then return studio.Editor.resetUI() end
     local objectId=message:match("^%s*layout%s+(%S+)%s*$")
     if objectId then

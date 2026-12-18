@@ -182,6 +182,7 @@ local function setup()
     E.tree=side(root,"tree","•  Иерархия  •",244)
     E.info=side(root,"info","•  Инспектор  •",326)
     E.toolbox=side(root,"tool","• Текстуры и связи •",326)
+    E.setupGraph(side(root,"graph","• NodeGraph •",326))
     local bar=E.window(root,"bar","• WUIS •")
     bar.pools,bar.y={},3
     E.button(bar,104,111,"Иерархия",function() E.toggleWindow("tree") end)
@@ -211,6 +212,7 @@ function E.note(text)
 end
 
 function E.refresh(first)
+    E.closeGraph()
     if E.tool then E.closeTool() end
     E.live={}
     E.blur()
@@ -278,6 +280,7 @@ local function resume()
 end
 function E.close(combat)
     if not E.open then return "Play" end
+    E.closeGraph()
     E.moving,E.waitShift=nil,nil
     E.open,E.drag,E.menu,E.confirm,E.draft,E.apply=nil,nil,nil,nil,nil,nil
     E.blur()
@@ -298,13 +301,14 @@ function E.close(combat)
     return "Play"
 end
 function E.event(event)
-    if event=="PLAYER_REGEN_DISABLED" then E.close(true)
+    if event=="PLAYER_REGEN_DISABLED" then E.hideSnapshot() E.close(true)
     elseif event=="PLAYER_REGEN_ENABLED" and E.pending and not InCombatLockdown() then resume() end
 end
 local function update(_,dt)
     if InCombatLockdown() then E.close(true) return end
     if E.rev~=P.Revision() then E.cancel() return end
     E.workspaceUpdate()
+    if E.graph then E.updateGraph() end
     if E.focus or E.waitShift then E.updatePicking() end
     E.elapsed=E.elapsed+dt
     if E.treeDrag then E.treePreview()
@@ -316,6 +320,7 @@ function E.toggle()
     if InCombatLockdown() then return nil,"Combat Lockdown" end
     if not P.Get() then return nil,"Проект недоступен • "..(w.Storage.LastError() or "Runtime") end
     local ok,err=pcall(function()
+        E.hideSnapshot()
         if not E.root then setup() end
         if not E.layer then E.setupCanvas() end
         assert(R.PauseBindings(true))

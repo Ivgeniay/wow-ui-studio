@@ -1,7 +1,7 @@
 local w=WoWUIStudio
 local E,P,R=w.Editor,w.Project,w.Runtime
 local button,line=E.button,E.line
-local order={
+local order={Behavior=true,
     Transform="anchoredPositionX anchoredPositionY sizeDeltaX sizeDeltaY scaleX scaleY pivotX pivotY anchorMinX anchorMinY anchorMaxX anchorMaxY",
     Texture="spellId layer color",
     Text="text font horizontal vertical color",
@@ -227,7 +227,7 @@ function E.components(p,o)
                 line(p,reason or (c.properties.key=="" and "Пустая клавиша • снято" or
                     (actual and actual.active and "Приостановлено до Play" or "Проверьте сцену, объект и SecureAction")))
             end
-            form(p,c)
+            if c.type=="Behavior" then E.behavior(p,c) else form(p,c) end
         end
     end
 end

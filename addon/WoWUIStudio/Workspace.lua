@@ -1,6 +1,6 @@
 local E=WoWUIStudio.Editor
-local keys={"tree","info","bar","tool"}
-local minimum={tree=244,info=326,bar=480,tool=326}
+local keys={"tree","info","bar","tool","graph"}
+local minimum={tree=244,info=326,bar=480,tool=326,graph=720}
 local function viewport()
     return UIParent:GetWidth(),UIParent:GetHeight(),UIParent:GetEffectiveScale()
 end
@@ -22,12 +22,12 @@ local function layout(saved)
         local v=saved[key]
         local bar=key=="bar"
         if not plain(v) then v={} end
-        local width=bar and 480 or clamp(number(v.width) and v.width or minimum[key],minimum[key],w)
-        local height=bar and 90 or clamp(number(v.height) and v.height or (key=="tool" and 580 or h-104),150,h)
+        local width=bar and 480 or clamp(number(v.width) and v.width or (key=="graph" and 1040 or minimum[key]),minimum[key],math.max(w,minimum[key]))
+        local height=bar and 90 or clamp(number(v.height) and v.height or (key=="tool" and 580 or h-104),key=="graph" and 360 or 150,h)
         local scale=math.min(1,w/width,h/height)
         local x=key=="tree" and 0 or (bar or key=="tool") and (w-width)/2 or w-width
         local y=bar and 0 or 96
-        t[key]={width=width,height=height,hidden=not bar and key~="tool" and v.hidden==true,
+        t[key]={width=width,height=height,hidden=not bar and key~="tool" and key~="graph" and v.hidden==true,
             x=clamp(number(v.x) and v.x or x,0,w-width*scale),
             y=clamp(number(v.y) and v.y or y,0,h-height*scale)}
     end
@@ -46,7 +46,7 @@ function E.raise(key)
     end
     table.sort(others,function(a,b) return a:GetFrameLevel()<b:GetFrameLevel() end)
     for i,f in ipairs(others) do f:SetFrameLevel(10+20*(i-1)) end
-    E.windows[key]:SetFrameLevel(70)
+    E.windows[key]:SetFrameLevel(90)
 end
 local function place(key)
     local f,v=E.windows[key],E.layout[key]
@@ -58,16 +58,17 @@ local function place(key)
     f:SetHeight(v.height)
     if f.panel then
         local p=f.panel
-        p.scroll:SetWidth(v.width)
+        local width=key=="graph" and 326 or v.width
+        p.scroll:SetWidth(width)
         p.scroll:SetHeight(v.height-44)
-        p:SetWidth(v.width)
+        p:SetWidth(width)
         for _,pool in pairs(p.pools) do
             for i=1,pool.used do E.fit(pool[i],p) end
         end
         p.scroll:UpdateScrollChildRect()
         p.scroll:SetVerticalScroll(math.min(p.scroll:GetVerticalScroll(),p.scroll:GetVerticalScrollRange()))
     end
-    if key=="tool" and not E.tool or v.hidden or E.peek and not (key=="tree" and E.peek.tree) then f:Hide() else f:Show() end
+    if key=="graph" and not E.graph or key=="tool" and not E.tool or v.hidden or E.peek and not (key=="tree" and E.peek.tree) then f:Hide() else f:Show() end
 end
 function E.arrange()
     for _,key in ipairs(keys) do place(key) end

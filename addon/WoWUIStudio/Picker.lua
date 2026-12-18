@@ -133,6 +133,7 @@ local function assets(t,p)
         button(p,65,256,warning or t.item.id)
         p.y=p.y+31
         line(p,"Применить текстуру",function()
+            if t.choose then E.closeTool() return t.choose(patch.assetId) end
             E.change(w.Project.SetComponentProperties,false,t.c.id,patch)
         end,true)
     end
@@ -225,8 +226,8 @@ draw=function(t)
     p.scroll:SetVerticalScroll(0)
     E.escape:Show()
 end
-function E.openTool(c,key)
-    local t={c=c,key=key,query="",category="Все",group=1,page=1}
+function E.openTool(c,key,choose)
+    local t={c=c,choose=choose,key=key,query="",category="Все",group=1,page=1}
     if key then
         local b=type(c.bindings)=="table" and c.bindings[key]
         if B.Validate(c.type,key,b) then t.binding=w.Model.copy(b)

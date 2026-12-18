@@ -72,7 +72,9 @@ local function drain()
         local i=table.remove(ready,1)
         local event=table.remove(i.queue,1)
         i.ops,i.calls=0,i.calls+1
+        i.running=true
         local ok,err=pcall(invoke,i,event)
+        i.running=nil
         left=left-math.max(8,i.ops)
         i.total=i.total+i.ops
         if ok then i.streak=0 else
@@ -93,7 +95,7 @@ local function enqueue(i,p,payload)
         i.over=i.over+1
         return failure(i,p.id.." queue overflow")
     end
-    if #i.queue==0 then
+    if #i.queue==0 and not i.running then
         if #ready==0 then frame:SetScript("OnUpdate",drain) end
         table.insert(ready,i)
     end
@@ -223,11 +225,11 @@ function A.Report(id)
     local s,d=A.Stats(),w.GameData.Stats()
     local lines={("instances=%d pending=%d owners=%d subs=%d watchers=%d"):format(
         s.instances,s.pending,s.owners,s.subscriptions,d.observations)}
-    for k,v in pairs(failed) do if not id or k==id then table.insert(lines,k.." "..v) end end
+    for k,v in pairs(failed) do if not id or k==id then table.insert(lines,k.." Error "..v) end end
     for k,i in pairs(live) do
         if not id or k==id then
             table.insert(lines,("%s #%d graph=%s self=%s calls=%d ops=%d errors=%d overflow=%d subs=%d %s"):format(
-                k,i.activation,i.graph,i.object,i.calls,i.total,i.errors,i.over,#i.cleanup,i.muted and "muted" or ""))
+                k,i.activation,i.graph,i.object,i.calls,i.total,i.errors,i.over,#i.cleanup,i.muted and "Error muted" or i.streak>0 and "Error" or "Running"))
             if i.error then table.insert(lines,i.error) end
             if id then
                 for target,keys in pairs(i.claims) do
@@ -235,6 +237,16 @@ function A.Report(id)
                 end
                 for port,value in pairs(i.values) do table.insert(lines,port.." = "..value) end
                 for _,v in ipairs(i.trace) do table.insert(lines,v) end
+            end
+        end
+    end
+    local data=w.Project.Get()
+    for _,scene in ipairs(data and data.scenes or {}) do
+        for _,obj in ipairs(scene.objects) do
+            for _,c in ipairs(obj.components) do
+                if c.type=="Behavior" and not live[c.id] and not failed[c.id] and (not id or id==c.id) then
+                    table.insert(lines,c.id.." Disabled • "..obj.name.." • "..c.properties.graphId)
+                end
             end
         end
     end

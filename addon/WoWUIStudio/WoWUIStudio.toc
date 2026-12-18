@@ -28,5 +28,6 @@ Hierarchy.lua
 Inspector.lua
 Picker.lua
 Canvas.lua
+GraphEditor.lua
 Commands.lua
 HunterButton.lua
