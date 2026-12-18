@@ -5,7 +5,7 @@ local chat, frames, button = {}, {}
 SlashCmdList, UIParent, BOOKTYPE_SPELL = {}, {}, "spell"
 DEFAULT_CHAT_FRAME = {AddMessage = function(_, msg) table.insert(chat, msg) end}
 function GetBuildInfo() return "3.3.5", "12340" end
-function GetAddOnMetadata() return "0.4.1" end
+function GetAddOnMetadata() return "0.4.2" end
 function InCombatLockdown() return combat end
 function GetSpellInfo(id) return unpack(spells[id] or {}) end
 function GetSpellName(i, kind) assert(kind == "spell") return book[i] end
@@ -129,6 +129,6 @@ assert(chat[#chat]:find("unsupported project schema"))
 WoWUIStudioDB = nil
 login()
 SlashCmdList.WOWUISTUDIO("core")
-assert(chat[#chat]:find("0.4.1",1,true) and chat[#chat]:find("готов") and chat[#chat]:find("1/1"))
+assert(chat[#chat]:find("0.4.2",1,true) and chat[#chat]:find("готов") and chat[#chat]:find("1/1"))
 assert(chat[#chat]:find("схема 2"))
 print("Runtime mocks OK")

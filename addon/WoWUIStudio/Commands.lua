@@ -28,6 +28,12 @@ local function status(data)
 end
 
 function studio.Command(message)
+    if message:match("^%s*resetui%s*$") then return studio.Editor.resetUI() end
+    local debug=message:match("^%s*pick%s+debug%s+(%a+)%s*$")
+    if debug=="on" or debug=="off" then
+        studio.Editor.debugPick=debug=="on"
+        return "Pick debug "..debug
+    end
     if message:match("^%s*edit%s*$") then return studio.Editor.toggle() end
     if message:match("^%s*play%s*$") then return studio.Editor.close() end
     local data, err = P.Get()
@@ -36,7 +42,7 @@ function studio.Command(message)
     if message:match("^%s*core%s*$") then return status(data) end
     if not data then return nil, err end
     local action = message:match("^%s*smoke%s+(%w+)%s*$")
-    if not action then return "/wuis core | smoke create/load/unload/status/remove" end
+    if not action then return "/wuis edit | play | resetui | pick debug on/off | core | smoke create/load/unload/status/remove" end
     if action ~= "status" and InCombatLockdown() then return studio.CoreError("Combat Lockdown") end
     local id = "wuis-smoke"
     local scene

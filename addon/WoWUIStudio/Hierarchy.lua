@@ -16,7 +16,7 @@ end
 local function hit(x,y)
     local p=E.tree
     local view=p.scroll
-    if not view:IsShown() then return end
+    if not view:IsVisible() then return end
     local scale=view:GetEffectiveScale()
     local dx,dy=x/scale-view:GetLeft(),view:GetTop()-y/scale
     if dx<0 or dx>view:GetWidth() or dy<0 or dy>view:GetHeight() then return end
@@ -28,6 +28,13 @@ local function hit(x,y)
             return b,h<7 and "before" or h>=18 and "after" or "child"
         end
     end
+end
+
+function E.overRow()
+    local b=hit(GetCursorPosition())
+    if not b or GetMouseFocus and GetMouseFocus()~=b then return false end
+    local scene=E.idx.owner[b.entryId]
+    return scene and not scene.marker and scene.id~="wuis-smoke"
 end
 
 function E.treePreview()
@@ -66,8 +73,10 @@ end
 local function down(b,mouse)
     if mouse~="LeftButton" or not E.open or InCombatLockdown() or E.drag or E.treeDrag then return end
     if E.rev~=P.Revision() then return E.cancel() end
+    E.raise("tree")
     local id=b.entryId
-    if E.idx.objects[id] and E.insertID("object",id) then return end
+    if E.idx.objects[id] and E.pickObject(id,"Hierarchy") then return end
+    if E.peek or E.moving then return end
     local scene=E.idx.owner[id]
     if not scene or scene.marker or scene.id=="wuis-smoke" then return E.select(id) end
     local x,y=GetCursorPosition()

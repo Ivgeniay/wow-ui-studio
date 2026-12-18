@@ -1,6 +1,6 @@
 ## Interface: 30300
 ## Title: WoWUIStudio
-## Version: 0.4.1
+## Version: 0.4.2
 ## SavedVariables: WoWUIStudioDB
 
 Core.lua
@@ -13,6 +13,7 @@ Input.lua
 Storage.lua
 Demo.lua
 Editor.lua
+Workspace.lua
 Insertion.lua
 Hierarchy.lua
 Inspector.lua

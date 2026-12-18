@@ -56,7 +56,8 @@ local function down(f,mouse)
     local target=f.target or f
     local id=target.objectId
     if E.rev~=P.Revision() then return E.cancel() end
-    if mouse=="LeftButton" and E.insertID("object",id) then return end
+    if mouse=="LeftButton" and E.pickObject(id,"Canvas") then return end
+    if E.peek or E.moving then return end
     if E.id~=id then E.select(id) return end
     if E.locked or mouse~="LeftButton" or not E.object then return end
     local g=R.Geometry(id)

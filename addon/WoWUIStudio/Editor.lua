@@ -37,9 +37,22 @@ local function scroll(f,dy)
 end
 local function dispatch(f)
     leave()
-    if f.run then f.run() end
+    if f.run and not E.peek then f.run() end
 end
-local function escape() E.cancel() end
+local function escape()
+    if E.peek then return E.cancelPicking() end
+    if E.moving then
+        E.moving=nil
+        E.layoutRestore()
+    else E.cancel() end
+end
+local function raise(f) E.raise(f.window) end
+function E.fit(f,p)
+    local extra=p.base and p:GetWidth()-p.base or 0
+    local width=f.baseWidth+(f.stretch and extra or 0)
+    f:SetWidth(width)
+    if f.clip then f.clip:SetWidth(width) end
+end
 
 -- One pool per container and control kind. Coordinates start at the top left.
 local function slot(panel,kind,x,width,height)
@@ -73,7 +86,7 @@ local function slot(panel,kind,x,width,height)
             f:SetTextInsets(5,5,3,3)
             f:SetScript("OnEscapePressed",escape)
             f:SetScript("OnEditFocusGained",function(box) E.focusBox(box) tint(box,.12,.29,.36) end)
-            f:SetScript("OnEditFocusLost",function(box) E.blur(box) tint(box,.035,.055,.09) end)
+            f:SetScript("OnEditFocusLost",function(box) E.blur(box) if E.open then tint(box,.035,.055,.09) end end)
             f:SetScript("OnHide",E.blur)
         else
             label(f)
@@ -84,6 +97,8 @@ local function slot(panel,kind,x,width,height)
             glow:SetTexture(.45,.83,1,.18)
         end
     end
+    f.window,f.baseWidth=panel.window,width
+    f.stretch=panel.base and x+width==panel.base-5
     local frame=f.clip or f
     frame:ClearAllPoints()
     frame:SetPoint("TOPLEFT",panel,"TOPLEFT",x,-panel.y)
@@ -93,7 +108,7 @@ local function slot(panel,kind,x,width,height)
         frame:SetVerticalScroll(0)
         frame:Show()
     end
-    f:SetWidth(width)
+    E.fit(f,panel)
     f:SetHeight(height)
     f:Show()
     return f
@@ -101,7 +116,7 @@ end
 
 function E.button(panel,x,width,title,run,selected)
     local f=slot(panel,"Button",x,width,25)
-    f:SetScript("OnMouseDown",nil)
+    f:SetScript("OnMouseDown",raise)
     f:SetScript("OnMouseUp",nil)
     f:SetScript("OnClick",dispatch)
     f.run,f.tip=run,title
@@ -115,6 +130,7 @@ function E.box(panel,x,width,value,multi)
     local f=slot(panel,multi and "Multi" or "EditBox",x,width,multi and 84 or 25)
     tint(f,.035,.055,.09)
     f.editable=true
+    f:SetScript("OnMouseDown",raise)
     f:SetMultiLine(multi or false)
     f:SetText(tostring(value))
     f:SetCursorPosition(0)
@@ -134,55 +150,51 @@ local function reset(panel)
     end
     panel.y=5
 end
-local function side(root,edge,width)
-    local f=CreateFrame("ScrollFrame",nil,root)
-    f:SetPoint("TOP"..edge,root,"TOP"..edge,0,-66)
-    f:SetPoint("BOTTOM"..edge,root,"BOTTOM"..edge,0,8)
+local function side(root,key,title,width)
+    local window=E.window(root,key,title)
+    local f=CreateFrame("ScrollFrame",nil,window)
+    f.window=key
+    f:SetPoint("TOPLEFT",window,"TOPLEFT",0,-28)
     f:SetWidth(width)
+    f:SetHeight(150)
     f:EnableMouse(true)
+    f:SetScript("OnMouseDown",raise)
     f:EnableMouseWheel(true)
     f:SetScript("OnMouseWheel",scroll)
-    tint(f,.055,.08,.12,.96)
     local panel=CreateFrame("Frame",nil,f)
     panel:SetWidth(width)
     panel:SetHeight(1)
     f:SetScrollChild(panel)
-    panel.pools,panel.scroll={},f
+    panel.pools,panel.scroll,panel.window,panel.base={},f,key,width
+    window.panel=panel
     return panel
 end
 
-local function toggle(panel)
-    local f=panel.scroll
-    if f:IsShown() then f:Hide() else f:Show() end
-end
 local function setup()
     local root=CreateFrame("Frame",nil,UIParent)
     root:Hide()
     root:SetAllPoints(UIParent)
     root:SetFrameStrata("FULLSCREEN_DIALOG")
-    E.tree=side(root,"LEFT",244)
-    E.info=side(root,"RIGHT",326)
-    local bar=CreateFrame("Frame",nil,root)
-    bar:SetPoint("TOPLEFT",root,"TOPLEFT")
-    bar:SetPoint("TOPRIGHT",root,"TOPRIGHT")
-    bar:SetHeight(62)
-    bar:EnableMouse(true)
-    tint(bar,.04,.065,.1,.98)
-    bar.pools,bar.y={},5
-    E.button(bar,6,135,"WUIS • Иерархия",function() toggle(E.tree) end)
-    E.button(bar,145,98,"+ Сцена",function() E.change(P.CreateScene,true,"Сцена") end)
-    E.button(bar,247,110,"+ Объект",function()
+    E.windows={}
+    E.tree=side(root,"tree","•  Иерархия  •",244)
+    E.info=side(root,"info","•  Инспектор  •",326)
+    local bar=E.window(root,"bar","• WUIS •")
+    bar.pools,bar.y={},3
+    E.button(bar,104,111,"Иерархия",function() E.toggleWindow("tree") end)
+    E.button(bar,219,115,"Инспектор",function() E.toggleWindow("info") end)
+    E.button(bar,338,136,"Выйти из Edit",function() E.close() end,true)
+    bar.y=32
+    E.button(bar,6,104,"+ Сцена",function() E.change(P.CreateScene,true,"Сцена") end)
+    E.button(bar,114,124,"+ Объект",function()
         if not E.scene or E.locked then return E.note("Выберите пользовательскую сцену") end
         E.fold[E.id]=nil
         E.change(P.CreateObject,true,E.scene.id,"Объект",E.object and E.id)
     end)
-    E.button(bar,361,115,"Инспектор",function() toggle(E.info) end)
-    local exit=E.button(bar,0,134,"Выйти из Edit",function() E.close() end,true)
-    exit:ClearAllPoints()
-    exit:SetPoint("TOPRIGHT",bar,"TOPRIGHT",-6,-5)
-    bar.y=33
-    E.status=E.button(bar,6,600,"")
-    E.status:SetPoint("RIGHT",bar,"RIGHT",-6,0)
+    E.button(bar,242,232,"Сбросить расположение",function()
+        DEFAULT_CHAT_FRAME:AddMessage("WUIS • "..E.resetUI())
+    end)
+    bar.y=61
+    E.status=E.button(bar,6,468,"")
     local cancel=CreateFrame("Frame","WUISCancelEdit",root)
     cancel:Hide()
     cancel:SetScript("OnHide",function() if E.open and not E.resetting then escape() end end)
@@ -196,6 +208,7 @@ end
 
 function E.refresh(first)
     E.blur()
+    if E.moving then E.moving=nil E.layoutRestore() end
     E.stopTree()
     E.drag,E.apply=nil,nil
     E.resetting=true
@@ -221,7 +234,7 @@ function E.refresh(first)
     if E.menu then E.escape:Show() end
     E.treeRev,E.treeId=E.rev,E.id
     E.canvas()
-    E.note("Edit только для объектов WUIS • Остальные действия игры доступны • Колесо для прокрутки")
+    E.note("ID • Поле → наведите на строку или вне дерева → Shift + ЛКМ")
 end
 function E.cancel()
     E.menu,E.confirm,E.draft=nil,nil,nil
@@ -256,6 +269,7 @@ local function resume()
 end
 function E.close(combat)
     if not E.open then return "Play" end
+    E.moving,E.waitShift=nil,nil
     E.open,E.drag,E.menu,E.confirm,E.draft,E.apply=nil,nil,nil,nil,nil,nil
     E.blur()
     E.stopTree()
@@ -279,7 +293,8 @@ end
 local function update(_,dt)
     if InCombatLockdown() then E.close(true) return end
     if E.rev~=P.Revision() then E.cancel() return end
-    if E.focus then E.updateBook() end
+    E.workspaceUpdate()
+    if E.focus or E.waitShift then E.updatePicking() end
     E.elapsed=E.elapsed+dt
     if E.treeDrag then E.treePreview()
     elseif E.drag then E.preview()
@@ -294,10 +309,11 @@ function E.toggle()
         if not E.layer then E.setupCanvas() end
         assert(R.PauseBindings(true))
         E.open,E.elapsed=true,0
+        E.loadWorkspace()
         E.root:Show()
         E.refresh()
         E.layer:Show()
-        E.root:SetScript("OnEvent",E.updateBook)
+        E.root:SetScript("OnEvent",E.updatePicking)
         E.root:RegisterEvent("MODIFIER_STATE_CHANGED")
         E.root:SetScript("OnUpdate",update)
     end)

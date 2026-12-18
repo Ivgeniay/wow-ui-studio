@@ -8,7 +8,10 @@ function m:GetBottom() return 200 end
 function m:GetWidth() return self.Width end
 function m:GetHeight() return self.Height end
 function m:GetEffectiveScale() return (self.Scale or 1)*self.Parent:GetEffectiveScale() end
-function UIParent:GetEffectiveScale() return .8 end
+local vw,vh,scale=1440,940,.8
+function UIParent:GetWidth() return vw end
+function UIParent:GetHeight() return vh end
+function UIParent:GetEffectiveScale() return scale end
 function m:GetText() return self.Text end
 function m:IsShown() return self.shown end
 function m:GetVerticalScrollRange() return 1000 end
@@ -22,7 +25,16 @@ function IsShiftKeyDown() return shift end
 function m:IsVisible() return self.shown end
 function m:GetTop() return 900 end
 function m:HasFocus() return self.focus end
-function m:ClearFocus() self.focus=nil end
+function m:ClearFocus()
+    if self.focus then
+        self.focus=nil
+        self.scripts.OnEditFocusLost(self)
+    end
+end
+function m:SetFocus() self.focus=true self.scripts.OnEditFocusGained(self) end
+function m:SetCursorPosition(i) self.start,self.finish=i,nil end
+function m:GetCursorPosition() return self.finish or self.start end
+function m:HighlightText(i,j) self.start,self.finish=i,j end
 function m:Insert(value)
     assert(self.focus)
     self.Text=self.Text:sub(1,self.start)..value..self.Text:sub((self.finish or self.start)+1)
@@ -79,6 +91,9 @@ local function click(panel,title)
 end
 local function info(title) click(E.info,title) end
 local function box(i,value) E.info.pools.EditBox[i]:SetText(value) end
+assert(not E.root and not WoWUIStudioDB.editorWorkspace)
+assert(w.Command("resetui") and w.Command("resetui") and not E.root)
+WoWUIStudioDB.editorWorkspace=nil
 assert(not E.open and w.Command("play") and w.Command("edit"))
 local bar=E.status.Parent
 click(bar,"+ Сцена")
@@ -268,6 +283,7 @@ local function insertion()
     shift=true
     E.focusBox(E.status)
     assert(not E.focus)
+    point(child)
     focus(field,"Я\nцель!",#"Я\n",#"Я\nцель")
     local old=WoWUIStudioDB.project
     mouse(row(child),"Down")
@@ -282,21 +298,29 @@ local function insertion()
     mouse(pad(),"Down")
     link=original
     assert(field.Text=="Я\n"..child..child.."3044!" and E.status.tip:find("Spell ID"))
+    shift=false
+    E.updatePicking()
     field.scripts.OnEscapePressed(field)
     assert(not E.focus and field.Text=="Тест\nСтрока" and not pad().shown)
     info("+ Cooldown")
     local num=E.info.pools.EditBox[2]
+    shift=true
     focus(num,"",0)
     mouse(pad(),"Down")
     assert(num.Text=="3044")
     mouse(row(child),"Down")
+    shift=false
+    E.updatePicking()
     info("Применить")
     assert(E.draft and old==WoWUIStudioDB.project)
     E.select(child)
     local name=E.info.pools.EditBox[1]
+    shift=true
     focus(name,"Имя",#"Имя")
     mouse(row(root),"Down")
     assert(name.Text=="Имя"..root)
+    shift=false
+    E.updatePicking()
     name.scripts.OnHide(name)
     assert(not E.insertID("object",root))
     mouse(target(root),"Down")
@@ -338,8 +362,143 @@ mouse(overlay,"Up","RightButton")
 assert(clicks==0 and not E.drag)
 mouse(target(child),"Down","RightButton")
 assert(E.id==child and not E.drag)
+local function near(a,b) return math.abs(a-b)<.00001 end
+local function workspace()
+    local db=WoWUIStudioDB
+    local project,rev,oldX,oldY,size=db.project,P.Revision(),db.x,db.y,db.size
+    local windows=E.windows
+    local function move(grip,dx,dy)
+        local before=db.editorWorkspace
+        mouse(grip,"Down")
+        x,y=x+dx*scale,y-dy*scale
+        E.root.scripts.OnUpdate(nil,.02)
+        assert(E.moving and not E.drag and not E.treeDrag and before==db.editorWorkspace)
+        mouse(grip,"Up")
+        assert(not E.moving and before~=db.editorWorkspace)
+    end
+    E.select(root)
+    move(windows.tree.resize,42,-200)
+    move(windows.tree.grip,70,12)
+    assert(near(E.layout.tree.width,286) and near(E.layout.tree.x,70) and near(E.layout.tree.y,108))
+    assert(windows.tree:GetFrameLevel()>windows.bar:GetFrameLevel())
+    move(windows.info.resize,60,-120)
+    assert(near(E.info:GetWidth(),386) and near(E.layout.info.height,vh-224))
+    move(windows.info.grip,-120,0)
+    move(windows.bar.grip,-2000,3000)
+    assert(E.layout.bar.x==0 and E.layout.bar.y==vh-90)
+    click(bar,"Иерархия")
+    assert(db.editorWorkspace.tree.hidden and not windows.tree.shown)
+    assert(E.close() and E.toggle())
+    assert(not windows.tree.shown and near(E.layout.tree.width,286))
+    click(bar,"Иерархия")
+    assert(windows.tree.shown and near(E.layout.tree.x,70))
+    vw,vh,scale=360,320,.65
+    E.workspaceUpdate()
+    for key,v in pairs(windows) do
+        assert(E.layout[key].x+v.Width*v.Scale<=vw and E.layout[key].y+v.Height*v.Scale<=vh)
+    end
+    assert(w.Command("resetui") and windows.bar.shown and windows.info.shown)
+    vw,vh,scale=1440,940,.8
+    E.workspaceUpdate()
+    db.editorWorkspace={version=1,info={width=0/0,x=math.huge,y=-50,height="bad",hidden=2},
+        bar=setmetatable({},{__index=function() error("metatable") end}),unknown=true}
+    E.loadWorkspace()
+    assert(E.layout.info.width==326 and not E.layout.info.hidden and not db.editorWorkspace.unknown)
+    db.editorWorkspace={version=2,tree={hidden=true}}
+    E.loadWorkspace()
+    assert(windows.tree.shown)
+    mouse(windows.info.resize,"Down")
+    click(bar,"Сбросить расположение")
+    assert(not E.moving and E.layout.info.width==326)
+    start(root,child)
+    assert(w.Command("resetui") and not E.treeDrag)
+    mouse(target(root),"Down")
+    assert(E.drag and w.Command("resetui") and not E.drag)
+    assert(db.project==project and rev==P.Revision() and db.x==oldX and db.y==oldY and db.size==size)
+end
+
+local function native()
+    E.select(root)
+    local f=E.info.pools.EditBox[1]
+    local db=WoWUIStudioDB
+    local project,saved=db.project,db.editorWorkspace
+    local function stock(level)
+        return setmetatable({GetFrameStrata=function() return "HIGH" end,
+            GetFrameLevel=function() return level end},{__index=SpellButton1})
+    end
+    local kind,id,item="spell",1130,"|Hitem:123:0:0|h[Предмет]|h"
+    ActionButton1=stock(3)
+    ActionButton1.action=73
+    function GetActionInfo(slot) assert(slot==73) return kind,id end
+    ContainerFrame1=stock(4)
+    ContainerFrame1.GetID=function() return 2 end
+    ContainerFrame1Item1=stock(5)
+    ContainerFrame1Item1.GetParent=function() return ContainerFrame1 end
+    function GetContainerItemLink(bag,slot) assert(bag==2 and slot==1) return item end
+    local function region(source)
+        for _,p in ipairs(mock.frames()) do if p.source==source and p.shown then return p end end
+        error("missing source")
+    end
+    local function tick(value)
+        shift=value
+        E.root.scripts.OnUpdate(nil,.02)
+    end
+    tick(true)
+    assert(not E.peek and E.windows.info.shown)
+    tick(false)
+    focus(f,"Привет мир!",#"Привет ",#"Привет мир")
+    x,y=0,0
+    tick(true)
+    assert(E.peek and not f.focus and not E.windows.tree.shown and not E.windows.info.shown)
+    assert(db.editorWorkspace==saved and not saved.info.hidden)
+    point(child)
+    tick(true)
+    assert(not E.windows.tree.shown)
+    tick(false)
+    assert(f.focus and f.start==#"Привет " and f.finish==#"Привет мир")
+    tick(true)
+    assert(E.windows.tree.shown and not E.windows.bar.shown)
+    x,y=0,0
+    tick(true)
+    assert(E.windows.tree.shown)
+    local action,bag=region(ActionButton1),region(ContainerFrame1Item1)
+    assert(bag:GetFrameLevel()>action:GetFrameLevel() and action:GetFrameLevel()>target(child):GetFrameLevel())
+    mouse(bag,"Down")
+    mouse(action,"Down")
+    kind,id="item",999
+    mouse(action,"Down")
+    assert(f.Text=="Привет 1231130999!")
+    kind,id="macro",3044
+    mouse(action,"Down")
+    kind,id=nil,nil
+    mouse(action,"Down")
+    item=nil
+    mouse(bag,"Down")
+    assert(f.Text=="Привет 1231130999!" and E.id==root and not E.drag)
+    tick(false)
+    assert(f.focus and f.start==#"Привет 1231130999" and not bag.shown and not action.shown)
+    tick(true)
+    mouse(target(child),"Down")
+    E.escape.scripts.OnHide()
+    tick(true)
+    assert(not E.peek and f.focus and f.Text=="Привет 1231130999!")
+    tick(false)
+    tick(true)
+    assert(E.peek and w.Command("resetui") and not E.peek and not E.focus and not bag.shown)
+    tick(false)
+    focus(f,"черновик",0)
+    tick(true)
+    E.select(child)
+    assert(E.info.pools.EditBox[1]==f and not E.insertID("object",root) and f.Text==E.object.name)
+    tick(false)
+    assert(db.project==project)
+    ActionButton1,ContainerFrame1,ContainerFrame1Item1=nil,nil,nil
+end
+
 local function cycle()
     assert(w.Command("edit"))
+    workspace()
+    native()
     insertion()
     for _,id in ipairs({root,child,scene,root}) do E.select(id) end
     for _,c in ipairs(E.object.components) do
@@ -351,17 +510,23 @@ local function cycle()
     assert(mock.overrides().F8 and not E.insertID("object",root))
 end
 local function resources()
-    local n=0
-    for _,f in ipairs(mock.frames()) do if editor(f) then n=n+1 end end
-    return n,#mock.frames()-n
+    local n,callbacks=0,0
+    for _,f in ipairs(mock.frames()) do
+        if editor(f) then
+            n=n+1
+            for _ in pairs(f.scripts) do callbacks=callbacks+1 end
+        end
+    end
+    return n,#mock.frames()-n,callbacks
 end
 assert(E.close())
 cycle()
-local a,b=resources()
+local a,b,callbacks=resources()
 for i=1,10 do cycle() end
-local c,d=resources()
+local c,d,after=resources()
 print("Editor/runtime warm",a,b,"after 10",c,d)
-assert(a==c and b==d)
+print("Editor scripts",callbacks,after)
+assert(a==c and b==d and callbacks==after)
 assert(E.toggle())
 E.select(root)
 mouse(target(root),"Down")
@@ -391,11 +556,35 @@ mock.combat(true)
 combat=true
 E.event("PLAYER_REGEN_DISABLED")
 assert(not E.focus and not E.treeDrag and not E.open and not pad().shown)
+local pending=E.pending
+assert(w.Command("resetui") and E.pending==pending and not E.open and not next(mock.overrides()))
 mock.combat(false)
 combat=false
 E.event("PLAYER_REGEN_ENABLED")
 assert(E.toggle())
-assert(P.SetComponentProperties(ids.KeyBinding,{key="F7"}))
+E.select(root)
+shift=true
+focus(E.info.pools.EditBox[1],"draft",0)
+assert(E.peek and not E.windows.info.shown)
+mock.combat(true)
+combat=true
+E.event("PLAYER_REGEN_DISABLED")
+assert(not E.open and not E.focus and not E.peek and not pad().shown and not next(mock.overrides()))
+mock.combat(false)
+combat=false
+E.event("PLAYER_REGEN_ENABLED")
+assert(mock.overrides().F8 and E.toggle())
+E.select(root)
+focus(E.info.pools.EditBox[1],"draft",0)
+assert(E.peek and w.Command("play") and not E.peek and not E.focus and not pad().shown)
+assert(E.toggle())
+E.select(root)
+focus(E.info.pools.EditBox[1],"draft",0)
+assert(E.peek and P.SetComponentProperties(ids.KeyBinding,{key="F7"}))
+assert(not E.insertID("object",child))
+E.root.scripts.OnUpdate(nil,.02)
+assert(not E.peek and not E.focus and E.windows.info.shown)
+shift=false
 assert(E.close() and mock.overrides().F7 and not mock.overrides().F8)
 assert(E.toggle())
 mock.game().F7="MAP"
@@ -426,10 +615,18 @@ local two=assert(P.CreateObject("scene-main","B"))
 local three=assert(P.CreateObject("scene-main","C"))
 assert(P.MoveObject(two,one,"before") and P.MoveObject(three,two,"child"))
 local key=assert(P.AddComponent(three,"KeyBinding"))
-assert(mock.boot())
+assert(E.toggle())
+mouse(E.windows.tree.grip,"Down")
+x=x+80
+mouse(E.windows.tree.grip,"Up")
+assert(E.close() and mock.boot())
+assert(not WoWUIStudio.Editor.open and WoWUIStudio.Editor.toggle())
+assert(near(WoWUIStudio.Editor.layout.tree.x,100) and WoWUIStudio.Editor.close())
 local restored=WoWUIStudio.Project.Get().scenes[1].objects
 assert(restored[1].id==two and restored[2].id==one and restored[3].parentId==two)
 assert(restored[3].components[2].type=="SecureAction" and restored[3].components[3].id==key)
 WoWUIStudioDB.project.schemaVersion=999
 assert(not mock.boot() and not WoWUIStudio.Editor.toggle() and WoWUIStudioDB.project.schemaVersion==999)
+local err=WoWUIStudio.Storage.LastError()
+assert(WoWUIStudio.Command("resetui") and err==WoWUIStudio.Storage.LastError() and WoWUIStudioDB.project.schemaVersion==999)
 print("Editor mocks OK")
