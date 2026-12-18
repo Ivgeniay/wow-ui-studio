@@ -52,6 +52,26 @@ function studio.Command(message)
     if message:match("^%s*demo%s") then return studio.DemoCommand(message) end
     if message:match("^%s*core%s*$") then return status(data) end
     if not data then return nil, err end
+    local id=message:match("^%s*bindings%s*(%S*)%s*$")
+    if id then
+        local stats=studio.GameData.Stats()
+        local rows={("subscriptions=%d observations=%d updates=%d notifications=%d errors=%d ticker=%s"):format(
+            stats.subscriptions,stats.observations,stats.updates,stats.notifications,stats.errors,tostring(stats.ticker))}
+        if id~="" then
+            local obj=studio.Model.index(data).objects[id]
+            if not obj then return "Нет объекта "..id end
+            for _,c in ipairs(obj.components) do
+                if type(c.bindings)=="table" then
+                    for k,b in pairs(c.bindings) do
+                        local state,v,err=studio.Bindings.Status(c.id,k)
+                        rows[#rows+1]=c.type.."."..k.." "..tostring(type(b)=="table" and b.source).." "..state..
+                            " "..(err or studio.Bindings.Describe(v))
+                    end
+                end
+            end
+        end
+        return table.concat(rows," / ")
+    end
     local action = message:match("^%s*smoke%s+(%w+)%s*$")
     if not action then return "/wuis edit | play | resetui | pick debug on/off | core | smoke create/load/unload/status/remove" end
     if action ~= "status" and InCombatLockdown() then return studio.CoreError("Combat Lockdown") end

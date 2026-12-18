@@ -49,6 +49,8 @@ events:SetScript("OnEvent", function(self, event, unit)
         studio.Runtime.Relayout()
         if event=="DISPLAY_SIZE_CHANGED" then return end
     end
+    if event=="SPELLS_CHANGED" then studio.SpellBook.Clear() end
+    if event=="PLAYER_REGEN_ENABLED" then studio.Bindings.Restore() end
     if studio.Editor then studio.Editor.event(event) end
     if event == "PLAYER_REGEN_DISABLED" then
         studio.UpdateIcon(true)

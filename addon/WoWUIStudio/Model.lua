@@ -33,7 +33,7 @@ end
 function C.GetType(key)
     local t = types[key]
     if not t then return nil, "unknown component " .. tostring(key) end
-    return {defaults=t.defaults, validate=t.validate, create=t.create, singleton=t.singleton, fields=M.copy(t.fields)}
+    return {defaults=t.defaults, validate=t.validate, create=t.create, apply=t.apply, singleton=t.singleton, fields=M.copy(t.fields)}
 end
 
 function C.Register(key, spec)
@@ -44,7 +44,7 @@ function C.Register(key, spec)
     if types[key] then return nil, "duplicate type " .. key end
     local ok, fields = pcall(M.copy, spec.fields or {})
     if not ok or type(fields) ~= "table" then return nil, "invalid field metadata" end
-    types[key] = {defaults=spec.defaults, validate=spec.validate, create=spec.create,
+    types[key] = {defaults=spec.defaults, validate=spec.validate, create=spec.create, apply=spec.apply,
         singleton=spec.singleton == true, fields=fields}
     return true
 end
@@ -62,7 +62,7 @@ end
 
 function M.index(project, legacyVersion)
     local migrating = legacyVersion == 1
-    assert(type(project) == "table" and project.schemaVersion == (legacyVersion or 3), "unsupported project schema")
+    assert(type(project) == "table" and project.schemaVersion == (legacyVersion or 4), "unsupported project schema")
     if not migrating then
         local n = project.nextId
         assert(type(n) == "number" and n % 1 == 0 and n >= 1 and n <= 1e12, "invalid nextId")

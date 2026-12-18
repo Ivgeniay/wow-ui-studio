@@ -33,7 +33,7 @@ local P, R, S, C, command
 local function boot()
     WoWUIStudio = {}
     frames = {}
-    for _, name in ipairs({"Model","Layout","Runtime","Transform","Builtins","Visuals","Input","Storage","Demo","Commands"}) do
+    for _, name in ipairs({"Model","Layout","Runtime","Transform","Builtins","Assets","Visuals","Input","Storage","Demo","Commands"}) do
         dofile("addon/WoWUIStudio/" .. name .. ".lua")
     end
     local w = WoWUIStudio
@@ -46,7 +46,7 @@ end
 WoWUIStudioDB = {schemaVersion=1, x=89, y=-22, size=47}
 assert(boot())
 local db = WoWUIStudioDB
-assert(db.schemaVersion == 1 and db.project.schemaVersion == 3 and db.project.nextId == 1)
+assert(db.schemaVersion == 1 and db.project.schemaVersion == 4 and db.project.nextId == 1)
 assert(db.x == 89 and db.y == -22 and db.size == 47 and #frames == 0)
 assert(R.IsSceneLoaded("scene-main") and #P.Get().scenes == 1)
 assert(command("smoke create"))

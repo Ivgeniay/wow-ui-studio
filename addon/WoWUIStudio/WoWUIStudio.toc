@@ -1,11 +1,15 @@
 ## Interface: 30300
 ## Title: WoWUIStudio
-## Version: 0.4.3
+## Version: 0.5.0
 ## SavedVariables: WoWUIStudioDB
 
 Core.lua
 Model.lua
 Layout.lua
+SpellBook.lua
+GameData.lua
+Bindings.lua
+Assets.lua
 Runtime.lua
 Transform.lua
 Builtins.lua

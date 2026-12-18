@@ -92,8 +92,8 @@ function S.Load()
         elseif legacy == 2 then
             M.index(data, 2)
         end
-        if legacy == 1 or legacy == 2 then
-            data.schemaVersion = 3
+        if legacy == 1 or legacy == 2 or legacy == 3 then
+            data.schemaVersion = 4
         end
         local index = M.index(data)
         -- Reject unsafe computed bounds before publishing migrated data.
@@ -101,7 +101,7 @@ function S.Load()
         database, WoWUIStudioDB = db, db
         -- Keep the original SavedVariables tree until legacy scenes start successfully.
         project,persisted = data,db.project
-        if legacy == 3 then save(data) end
+        if legacy == 4 then save(data) end
         local failure
         for _, scene in ipairs(data.scenes) do
             if scene.enabled then
@@ -110,7 +110,7 @@ function S.Load()
             end
         end
         if failure then error(failure) end
-        if legacy ~= 3 then save(data) end
+        if legacy ~= 4 then save(data) end
         return true
     end)
 end
@@ -302,6 +302,19 @@ function P.RemoveComponent(id)
 end
 function P.SetComponentEnabled(id, enabled)
     return componentEdit(id, function(c) c.enabled = enabled end)
+end
+function P.SetBinding(id,key,b)
+    return componentEdit(id,function(c)
+        assert(type(key)=="string","invalid binding target")
+        if type(c.bindings)~="table" then c.bindings={} end
+        if b~=nil then
+            local value=M.copy(b)
+            assert(studio.Bindings.Validate(c.type,key,value,true))
+            c.bindings[key]=value
+        else c.bindings[key]=nil end
+        if not next(c.bindings) then c.bindings=nil end
+        return id
+    end)
 end
 function P.SetComponentProperties(id, patch)
     return componentEdit(id, function(c)

@@ -34,26 +34,23 @@ local function visual(ctx, slot, make, setup, reset)
 end
 
 B.define("Texture", {
-    sourceType=field("Источник","path",{enum={"path","spell"}}), path=field("Путь",question),
+    sourceType=field("Источник","path",{enum={"path","spell","asset"}}), path=field("Путь",question),
+    assetId=field("Ресурс",nil,{type="string",optional=true}),
     spellId=spell(), color=color("Цвет"),
     layer=field("Слой","ARTWORK",{enum={"BACKGROUND","BORDER","ARTWORK","OVERLAY"}})
 }, function(ctx, def)
     local p = def.properties
     return visual(ctx, "wuisTexture", function(f) return f:CreateTexture(nil,p.layer) end,
         function(v)
-            local path = p.path
-            if p.sourceType == "spell" then
-                local _, _, icon = GetSpellInfo(p.spellId)
-                path = icon or question
-            end
             v:SetDrawLayer(p.layer)
-            v:SetTexture(path)
+            WoWUIStudio.Assets.Paint(v,p)
             v:SetVertexColor(unpack(p.color))
         end, function(v)
             v:SetTexture(nil)
             v:SetVertexColor(1,1,1,1)
         end)
 end, function(p)
+    if p.sourceType=="asset" and (not p.assetId or #p.assetId>256) then return nil,"invalid assetId" end
     return p.path:match("^[%w_]+[\\/].+") and not p.path:find("[:%c]") and
         not p.path:find("..",1,true), "invalid WoW texture path"
 end)
@@ -159,4 +156,18 @@ B.define("Cooldown", {spellId=spell()}, function(ctx, def)
     end
     function instance:OnDisable() clear(self.view) end
     return instance
+end)
+
+-- Only these presentation operations are reachable from live data.
+B.bind("Text","text color",function(v,p,d)
+    if d.text then v.label:SetText(p.text) end
+    if d.color then v.label:SetTextColor(unpack(p.color)) end
+end)
+B.bind("Texture","color",function(v,p,d)
+    if d.color then v:SetVertexColor(unpack(p.color)) end
+end)
+B.bind("ProgressBar","min max value fillColor",function(v,p,d)
+    if d.min or d.max then v:SetMinMaxValues(p.min,p.max) end
+    if d.value or d.min or d.max then v:SetValue(p.value) end
+    if d.fillColor then v:SetStatusBarColor(unpack(p.fillColor)) end
 end)

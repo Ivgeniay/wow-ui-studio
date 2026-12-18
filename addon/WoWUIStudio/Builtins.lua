@@ -44,7 +44,7 @@ function B.define(key, fields, create, check)
             if not fields[k] then return nil, "unknown field " .. key .. "." .. k end
         end
         for k, field in pairs(fields) do
-            if not valid(field, props[k]) then return nil, "invalid " .. key .. "." .. k end
+            if not (field.optional and props[k]==nil) and not valid(field, props[k]) then return nil, "invalid " .. key .. "." .. k end
         end
         if check then return check(props) end
         return true
@@ -58,6 +58,12 @@ local labels = {anchoredPosition="Position",sizeDelta="Size Delta",scale="Scale"
 for key,value in pairs(w.Layout.defaults()) do
     local name,axis=key:match("^(%a+)([XY])$")
     w.TransformFields[key]=B.field(labels[name].." "..axis,value)
+end
+
+function B.bind(key,names,apply)
+    local spec=specs[key]
+    spec.apply=apply
+    for name in names:gmatch("%w+") do spec.fields[name].bind=true end
 end
 
 local registered

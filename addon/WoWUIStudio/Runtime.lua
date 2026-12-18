@@ -26,6 +26,7 @@ local function retire(scene, keep, active)
         local e = scene.list[i]
         if e.active and (not keep[e.id] or not active[e.id]) then
             e.active = false
+            if studio.Bindings then studio.Bindings.Detach(e.id) end
             cleanup(e, "OnDisable")
         end
         if not keep[e.id] and components[e.id] == e then
@@ -66,6 +67,7 @@ local function populate(scene, order, active)
             if active[c.id] and not e.active then
                 e.active = true
                 invoke(e, "OnEnable")
+                if c.bindings then studio.Bindings.Attach(c,e.instance) end
             end
         end
     end
