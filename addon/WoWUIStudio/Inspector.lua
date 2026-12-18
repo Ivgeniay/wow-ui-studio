@@ -135,6 +135,11 @@ function E.components(p,o)
         end
         return
     end
+    local binding,secure
+    for _,c in ipairs(o.components) do
+        if c.type=="KeyBinding" then binding=c end
+        if c.type=="SecureAction" then secure=c end
+    end
     for _,c in ipairs(o.components) do
         local expanded=E.component==c.type
         button(p,5,175,(expanded and "- " or "+ ")..c.type,function()
@@ -146,11 +151,16 @@ function E.components(p,o)
             button(p,183,65,c.enabled and "[x] Вкл" or "[ ] Выкл",function()
                 E.change(P.SetComponentEnabled,false,c.id,not c.enabled)
             end)
-            button(p,251,70,"Удалить",function() E.change(P.RemoveComponent,false,c.id) end)
+            if binding and c==secure then
+                button(p,251,70,"Занято").tip="Сначала удалите KeyBinding"
+            else
+                button(p,251,70,"Удалить",function() E.change(P.RemoveComponent,false,c.id) end)
+            end
         end
         p.y=p.y+28
         if expanded and order[c.type] then
             if c.type=="KeyBinding" then
+                if not secure.enabled then line(p,"Неактивно • SecureAction выключен") end
                 local actual=R.GetComponent(c.id)
                 local ok,reason=R.CheckKey(c.properties.key,c.id)
                 line(p,reason or (c.properties.key=="" and "Пустая клавиша • снято" or

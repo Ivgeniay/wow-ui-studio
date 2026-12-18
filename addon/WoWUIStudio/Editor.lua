@@ -23,7 +23,7 @@ local function label(f)
 end
 
 local function hover(f)
-    if f.tip and GameTooltip then
+    if not E.treeDrag and f.tip and GameTooltip then
         GameTooltip:SetOwner(f,"ANCHOR_CURSOR")
         GameTooltip:SetText(f.tip,1,1,1,true)
         GameTooltip:Show()
@@ -72,11 +72,11 @@ local function slot(panel,kind,x,width,height)
             f:SetFontObject(GameFontHighlight)
             f:SetTextInsets(5,5,3,3)
             f:SetScript("OnEscapePressed",escape)
-            f:SetScript("OnEditFocusGained",function(box) tint(box,.12,.29,.36) end)
-            f:SetScript("OnEditFocusLost",function(box) tint(box,.035,.055,.09) end)
+            f:SetScript("OnEditFocusGained",function(box) E.focusBox(box) tint(box,.12,.29,.36) end)
+            f:SetScript("OnEditFocusLost",function(box) E.blur(box) tint(box,.035,.055,.09) end)
+            f:SetScript("OnHide",E.blur)
         else
             label(f)
-            f:SetScript("OnClick",dispatch)
             f:SetScript("OnEnter",hover)
             f:SetScript("OnLeave",leave)
             local glow=f:CreateTexture(nil,"HIGHLIGHT")
@@ -101,6 +101,9 @@ end
 
 function E.button(panel,x,width,title,run,selected)
     local f=slot(panel,"Button",x,width,25)
+    f:SetScript("OnMouseDown",nil)
+    f:SetScript("OnMouseUp",nil)
+    f:SetScript("OnClick",dispatch)
     f.run,f.tip=run,title
     f.text:SetText(title)
     if selected then tint(f,.04,.39,.45)
@@ -111,6 +114,7 @@ end
 function E.box(panel,x,width,value,multi)
     local f=slot(panel,multi and "Multi" or "EditBox",x,width,multi and 84 or 25)
     tint(f,.035,.055,.09)
+    f.editable=true
     f:SetMultiLine(multi or false)
     f:SetText(tostring(value))
     f:SetCursorPosition(0)
@@ -121,7 +125,7 @@ local function reset(panel)
     for kind,pool in pairs(panel.pools) do
         for i=1,pool.used do
             local f=pool[i]
-            if kind~="Button" then f:ClearFocus() end
+            if kind~="Button" then f.editable=nil f:ClearFocus() end
             if f.clip then f.clip:Hide() end
             f.run=nil
             f:Hide()
@@ -191,6 +195,8 @@ function E.note(text)
 end
 
 function E.refresh(first)
+    E.blur()
+    E.stopTree()
     E.drag,E.apply=nil,nil
     E.resetting=true
     E.escape:Hide()
@@ -251,6 +257,10 @@ end
 function E.close(combat)
     if not E.open then return "Play" end
     E.open,E.drag,E.menu,E.confirm,E.draft,E.apply=nil,nil,nil,nil,nil,nil
+    E.blur()
+    E.stopTree()
+    E.root:UnregisterAllEvents()
+    E.root:SetScript("OnEvent",nil)
     E.root:SetScript("OnUpdate",nil)
     E.root:Hide()
     E.escape:Hide()
@@ -269,8 +279,10 @@ end
 local function update(_,dt)
     if InCombatLockdown() then E.close(true) return end
     if E.rev~=P.Revision() then E.cancel() return end
+    if E.focus then E.updateBook() end
     E.elapsed=E.elapsed+dt
-    if E.drag then E.preview()
+    if E.treeDrag then E.treePreview()
+    elseif E.drag then E.preview()
     elseif E.elapsed>=.12 then E.elapsed=0 E.canvas() end
 end
 function E.toggle()
@@ -285,6 +297,8 @@ function E.toggle()
         E.root:Show()
         E.refresh()
         E.layer:Show()
+        E.root:SetScript("OnEvent",E.updateBook)
+        E.root:RegisterEvent("MODIFIER_STATE_CHANGED")
         E.root:SetScript("OnUpdate",update)
     end)
     if not ok then

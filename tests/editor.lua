@@ -17,6 +17,33 @@ function m:SetVerticalScroll(v) self.offset=v end
 for name in ("SetFrameStrata SetAutoFocus SetTextInsets SetCursorPosition ClearFocus SetMultiLine "..
     "EnableMouseWheel SetScrollChild UpdateScrollChildRect"):gmatch("%w+") do m[name]=function() end end
 
+local shift=false
+function IsShiftKeyDown() return shift end
+function m:IsVisible() return self.shown end
+function m:GetTop() return 900 end
+function m:HasFocus() return self.focus end
+function m:ClearFocus() self.focus=nil end
+function m:Insert(value)
+    assert(self.focus)
+    self.Text=self.Text:sub(1,self.start)..value..self.Text:sub((self.finish or self.start)+1)
+    self.start,self.finish=self.start+#value,nil
+end
+local function focus(b,s,i,j)
+    b:SetText(s)
+    b.start,b.finish,b.focus=i,j,true
+    b.scripts.OnEditFocusGained(b)
+end
+SpellBookFrame={bookType="spell",IsVisible=function() return true end}
+SpellButton1={GetID=function() return 1 end,IsEnabled=function() return true end,
+    IsVisible=function() return true end,GetLeft=m.GetLeft,GetBottom=m.GetBottom,
+    GetEffectiveScale=function() return 1 end,GetWidth=function() return 32 end,GetHeight=function() return 32 end}
+function SpellBook_GetSpellID(i) assert(i==1) return 17,13 end
+local link="|cff71d5ff|Hspell:3044|h[Выстрел]|h|r"
+function GetSpellLink(slot,book) assert(slot==17 and book=="spell") return link end
+local function pad()
+    for _,f in ipairs(mock.frames()) do if f.source==SpellButton1 then return f end end
+end
+
 -- Combat allows independent editor frames only.
 local function editor(f)
     local e=WoWUIStudio.Editor
@@ -26,12 +53,14 @@ local function editor(f)
     end
 end
 local combat=false
-for _,name in ipairs({"SetScript","Hide"}) do
+for _,name in ipairs({"SetScript","Hide","UnregisterAllEvents"}) do
     local old=m[name]
     m[name]=function(f,...)
         if combat then
             assert(editor(f))
-            if name=="Hide" then f.shown=false else f.scripts[...]=select(2,...) end
+            if name=="Hide" then f.shown=false
+            elseif name=="UnregisterAllEvents" then f.events={}
+            else f.scripts[...]=select(2,...) end
         else old(f,...) end
     end
 end
@@ -40,7 +69,11 @@ local w=WoWUIStudio
 local P,R,E=w.Project,w.Runtime,w.Editor
 local function click(panel,title)
     for _,b in ipairs(panel.pools.Button) do
-        if b.shown and b.text.Text==title and b.run then b.scripts.OnClick(b) return end
+        if b.shown and b.text.Text==title and (b.run or b.scripts.OnMouseDown) then
+            if b.scripts.OnClick then b.scripts.OnClick(b)
+            else b.scripts.OnMouseDown(b,"LeftButton") b.scripts.OnMouseUp(b,"LeftButton") end
+            return
+        end
     end
     error("Нет кнопки "..title)
 end
@@ -83,7 +116,23 @@ local function add(key)
     assert(E.object.components[#E.object.components].type==key)
     return E.object.components[#E.object.components].id
 end
-assert(not P.AddComponent(root,"KeyBinding"))
+do
+    local rev=P.Revision()
+    local binding=add("KeyBinding")
+    local secure=E.object.components[2]
+    assert(P.Revision()==rev+1 and secure.type=="SecureAction" and #E.object.components==3)
+    for _,key in ipairs({"left","right","shiftLeft"}) do assert(secure.properties[key].type=="none") end
+    assert(not P.AddComponent(root,"KeyBinding") and not P.RemoveComponent(secure.id))
+    local corrupt=P.Get()
+    table.remove(w.Model.index(corrupt).objects[root].components,2)
+    assert(not P.Validate(corrupt))
+    assert(P.SetComponentEnabled(binding,false) and not P.RemoveComponent(secure.id))
+    assert(P.RemoveComponent(binding) and P.SetComponentEnabled(secure.id,false))
+    binding=assert(P.AddComponent(root,"KeyBinding"))
+    assert(not R.GetComponent(binding).active and not R.GetComponent(secure.id).active)
+    assert(P.RemoveComponent(binding) and P.RemoveComponent(secure.id))
+    E.cancel()
+end
 local ids={}
 for _,key in ipairs({"Texture","Text","Button","SecureAction","ProgressBar","Cooldown","KeyBinding"}) do
     ids[key]=add(key)
@@ -114,6 +163,10 @@ assert(not P.SetComponentProperties(ids.SecureAction,{left={type="spell"}}))
 assert(not P.SetComponentProperties(ids.ProgressBar,{min=math.huge}))
 assert(not next(mock.overrides()))
 local other=assert(P.CreateObject("scene-main","Объект"))
+local beforeConflict=WoWUIStudioDB.project
+assert(not P.AddComponent(other,"KeyBinding",{key="bad"}))
+assert(not P.AddComponent(other,"KeyBinding",{key="F8"}))
+assert(beforeConflict==WoWUIStudioDB.project and #w.Model.index(P.Get()).objects[other].components==1)
 assert(P.AddComponent(other,"SecureAction"))
 assert(not P.AddComponent(other,"KeyBinding",{key="F8"}))
 assert(P.RemoveObject(other))
@@ -121,6 +174,140 @@ local function target(id)
     for _,f in ipairs(E.targets) do if f.shown and f.objectId==id then return f end end
 end
 local function mouse(f,event,key) f.scripts["OnMouse"..event](f,key or "LeftButton") end
+E.tree.scroll:Show()
+E.tree.scroll:SetHeight(800)
+local function row(id)
+    for _,b in ipairs(E.tree.rows) do if b.entryId==id then return b end end
+    error(id)
+end
+local function point(id,h)
+    local b=row(id)
+    x,y=240,(900-b.rowY-(h or 12)+E.tree.scroll:GetVerticalScroll())*.8
+    return b
+end
+local function start(id,dest,h)
+    local old=WoWUIStudioDB.project
+    local source=point(id)
+    mouse(source,"Down")
+    point(dest,h)
+    E.root.scripts.OnUpdate(nil,.02)
+    assert(E.treeDrag.active and old==WoWUIStudioDB.project)
+    return source
+end
+local function move(id,dest,h,delta)
+    local rev=P.Revision()
+    mouse(start(id,dest,h),"Up")
+    assert(not E.treeDrag and P.Revision()==rev+delta and E.id==id,E.status.tip)
+end
+do
+    local a=assert(P.CreateObject(scene,"Объект",nil,{scale=2}))
+    local b=assert(P.CreateObject(scene,"Объект"))
+    local otherScene=assert(P.CreateScene("locked","demo"))
+    local locked=assert(P.CreateObject(otherScene,"locked"))
+    assert(not P.MoveObject(locked,otherScene,"root"))
+    assert(not P.MoveObject(root,locked,"after"))
+    assert(not P.MoveObject(root,"missing","child") and not P.MoveObject("missing",root,"child"))
+    assert(not P.MoveObject(root,child,"before") and not P.MoveObject(root,root,"after"))
+    E.cancel()
+    local n=P.Get().nextId
+    local function siblings(parent)
+        local result={}
+        for _,v in ipairs(E.scene.objects) do if v.parentId==parent then result[#result+1]=v.id end end
+        return table.concat(result,",")
+    end
+    E.tree.scroll.scripts.OnMouseWheel(E.tree.scroll,-1)
+    E.fold[a]=true
+    move(root,a,nil,1)
+    assert(not E.fold[a])
+    E.tree.scroll:SetVerticalScroll(0)
+    assert(E.object.parentId==a and R.Geometry(child).scale==1.6 and E.idx.objects[child].parentId==root)
+    assert(E.object.components[1].properties.width==90 and E.object.enabled)
+    move(root,scene,nil,1)
+    assert(not E.object.parentId and siblings()==a..","..b..","..root)
+    move(root,a,3,1)
+    move(root,a,3,0)
+    assert(siblings()==root..","..a..","..b)
+    assert(target(b):GetFrameLevel()>target(a):GetFrameLevel())
+    move(root,b,22,1)
+    assert(siblings()==a..","..b..","..root)
+    move(b,child,3,1)
+    assert(siblings(root)==b..","..child)
+    E.select(root)
+    move(root,child,nil,0)
+    move(root,"scene-main",nil,0)
+    assert(P.Get().nextId==n and E.idx.components[ids.Text].properties.text=="Тест\nСтрока")
+    local initial=WoWUIStudioDB.project
+    local f=start(root,a)
+    x=0
+    mouse(f,"Up")
+    assert(initial==WoWUIStudioDB.project)
+    f=start(root,a)
+    assert(P.RemoveObject(a))
+    mouse(f,"Up")
+    assert(not E.treeDrag and not E.object.parentId)
+    assert(R.UnloadScene(scene))
+    E.cancel()
+    move(b,scene,nil,1)
+    assert(not R.Geometry(b))
+    assert(P.RemoveScene(otherScene) and R.LoadScene(scene))
+    E.select(root)
+    local old=WoWUIStudioDB.project
+    mock.fault("Scale")
+    move(root,b,nil,1)
+    mock.fault(nil)
+    assert(not R.IsSceneLoaded(scene) and R.IsSceneLoaded("scene-main") and E.status.tip:find("Scale"))
+    assert(old==WoWUIStudioDB.project and not E.object.parentId and not target(root))
+    assert(R.LoadScene(scene) and P.RemoveObject(b))
+    E.select(root)
+end
+
+local function insertion()
+    E.select(root)
+    info("+ Text")
+    local field=E.info.pools.Multi[1]
+    shift=true
+    E.focusBox(E.status)
+    assert(not E.focus)
+    focus(field,"Я\nцель!",#"Я\n",#"Я\nцель")
+    local old=WoWUIStudioDB.project
+    mouse(row(child),"Down")
+    mouse(row(child),"Up")
+    assert(field.Text=="Я\n"..child.."!" and not E.treeDrag)
+    mouse(target(child),"Down")
+    assert(field.Text=="Я\n"..child..child.."!" and not E.drag)
+    mouse(pad(),"Down")
+    assert(field.Text=="Я\n"..child..child.."3044!" and E.focus.box==field and E.id==root)
+    local original=link
+    link=nil
+    mouse(pad(),"Down")
+    link=original
+    assert(field.Text=="Я\n"..child..child.."3044!" and E.status.tip:find("Spell ID"))
+    field.scripts.OnEscapePressed(field)
+    assert(not E.focus and field.Text=="Тест\nСтрока" and not pad().shown)
+    info("+ Cooldown")
+    local num=E.info.pools.EditBox[2]
+    focus(num,"",0)
+    mouse(pad(),"Down")
+    assert(num.Text=="3044")
+    mouse(row(child),"Down")
+    info("Применить")
+    assert(E.draft and old==WoWUIStudioDB.project)
+    E.select(child)
+    local name=E.info.pools.EditBox[1]
+    focus(name,"Имя",#"Имя")
+    mouse(row(root),"Down")
+    assert(name.Text=="Имя"..root)
+    name.scripts.OnHide(name)
+    assert(not E.insertID("object",root))
+    mouse(target(root),"Down")
+    assert(E.id==root)
+    shift=false
+    local f=start(root,child)
+    E.escape.scripts.OnHide()
+    mouse(f,"Up")
+    assert(not E.treeDrag and not row(child).mark.shown and old==WoWUIStudioDB.project)
+end
+
 local function drag(id,resize,dx,dy)
     E.select(id)
     local f=target(id)
@@ -153,13 +340,15 @@ mouse(target(child),"Down","RightButton")
 assert(E.id==child and not E.drag)
 local function cycle()
     assert(w.Command("edit"))
+    insertion()
     for _,id in ipairs({root,child,scene,root}) do E.select(id) end
     for _,c in ipairs(E.object.components) do
         E.component=c.type E.cancel()
     end
     assert(not next(mock.overrides()))
     assert(w.Command("play") and not E.root.scripts.OnUpdate and not E.layer.shown)
-    assert(mock.overrides().F8)
+    assert(not next(E.root.events) and not E.root.scripts.OnEvent)
+    assert(mock.overrides().F8 and not E.insertID("object",root))
 end
 local function resources()
     local n=0
@@ -184,6 +373,7 @@ assert(not E.drag and P.Revision()==before)
 mouse(target(root),"Down")
 mock.combat(true)
 combat=true
+assert(not P.MoveObject(child,scene,"root"))
 E.event("PLAYER_REGEN_DISABLED")
 assert(not E.open and not E.drag and E.pending and not E.toggle() and not P.Rename(root,"bad"))
 assert(not next(mock.overrides()))
@@ -191,6 +381,19 @@ mock.combat(false)
 combat=false
 E.event("PLAYER_REGEN_ENABLED")
 assert(mock.overrides().F8)
+assert(E.toggle())
+E.select(root)
+shift=true
+focus(E.info.pools.EditBox[1],"draft",0)
+shift=false
+start(root,child)
+mock.combat(true)
+combat=true
+E.event("PLAYER_REGEN_DISABLED")
+assert(not E.focus and not E.treeDrag and not E.open and not pad().shown)
+mock.combat(false)
+combat=false
+E.event("PLAYER_REGEN_ENABLED")
 assert(E.toggle())
 assert(P.SetComponentProperties(ids.KeyBinding,{key="F7"}))
 assert(E.close() and mock.overrides().F7 and not mock.overrides().F8)
@@ -218,6 +421,15 @@ E.select(scene)
 info("|cffffab96Удалить сцену")
 info("Да, удалить")
 assert(not E.id and E.close())
+local one=assert(P.CreateObject("scene-main","A"))
+local two=assert(P.CreateObject("scene-main","B"))
+local three=assert(P.CreateObject("scene-main","C"))
+assert(P.MoveObject(two,one,"before") and P.MoveObject(three,two,"child"))
+local key=assert(P.AddComponent(three,"KeyBinding"))
+assert(mock.boot())
+local restored=WoWUIStudio.Project.Get().scenes[1].objects
+assert(restored[1].id==two and restored[2].id==one and restored[3].parentId==two)
+assert(restored[3].components[2].type=="SecureAction" and restored[3].components[3].id==key)
 WoWUIStudioDB.project.schemaVersion=999
 assert(not mock.boot() and not WoWUIStudio.Editor.toggle() and WoWUIStudioDB.project.schemaVersion==999)
 print("Editor mocks OK")

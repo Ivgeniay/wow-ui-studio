@@ -120,13 +120,14 @@ local function remove(list, id)
 end
 
 -- Edit an isolated candidate, validate it, apply one scene, then publish both copies.
-local revision = 0
+local revision, unchanged = 0, {}
 function P.Revision() return revision end
 local function edit(change)
     return guarded(function()
         checkStorage()
         local data = M.copy(project)
         local id, result, changed = change(data, M.index(data))
+        if id == unchanged then return true end
         local index = M.index(data)
         local scene = index.scenes[id]
         local order = scene and scene.enabled and index.order[id] or nil
@@ -204,6 +205,38 @@ function P.SetParent(id, parent)
         return idx.owner[id].id, true, changed
     end)
 end
+function P.MoveObject(id, target, zone)
+    return edit(function(_, idx)
+        local scene, parent = M.moveTarget(idx, id, target, zone)
+        assert(scene, parent)
+        local obj, list = idx.objects[id], scene.objects
+        local changed = obj.parentId ~= parent and id or nil
+        local relative = zone == "before" or zone == "after"
+        if not changed then
+            if not relative then return unchanged end
+            local prev
+            for _, item in ipairs(list) do
+                if item.parentId == parent then
+                    if (zone == "before" and prev == id and item.id == target) or
+                       (zone == "after" and prev == target and item.id == id) then return unchanged end
+                    prev = item.id
+                end
+            end
+        end
+        -- Descendants follow by ID. Leave all other records in their original order.
+        remove(list, id)
+        obj.parentId = parent
+        local position = #list + 1
+        if relative then
+            for i, item in ipairs(list) do
+                if item.id == target then position = i + (zone == "after" and 1 or 0) break end
+            end
+        end
+        table.insert(list, position, obj)
+        return scene.id, true, changed
+    end)
+end
+
 function P.SetObjectEnabled(id, enabled)
     return edit(function(_, idx)
         assert(idx.objects[id], "unknown object").enabled = enabled
@@ -213,9 +246,20 @@ end
 function P.AddComponent(id, key, props)
     return edit(function(_, idx)
         local obj = assert(idx.objects[id], "unknown object")
+        local rebuild = key == "SecureAction"
+        if key == "KeyBinding" then
+            local secure
+            for _, c in ipairs(obj.components) do
+                if c.type == "SecureAction" then secure = c end
+            end
+            if not secure then
+                table.insert(obj.components, M.component(newId(idx), "SecureAction"))
+                rebuild = true
+            end
+        end
         local cid = newId(idx)
         table.insert(obj.components, M.component(cid, key, props))
-        return idx.owner[id].id, cid, key == "SecureAction" and id or nil
+        return idx.owner[id].id, cid, rebuild and id or nil
     end)
 end
 

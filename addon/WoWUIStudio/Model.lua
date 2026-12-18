@@ -122,6 +122,25 @@ function M.index(project, migrating)
     return index
 end
 
+-- Shared by the read-only hover preview and the isolated storage candidate.
+function M.moveTarget(idx, id, target, zone)
+    local obj = idx.objects[id]
+    if not obj then return nil, "Объект не найден" end
+    local scene = idx.owner[id]
+    if scene.marker or scene.id == "wuis-smoke" then return nil, "Служебная сцена" end
+    if zone == "root" and target == scene.id then return scene end
+    local dest = idx.objects[target]
+    if not dest or idx.owner[target] ~= scene then return nil, "Нужна цель в своей сцене" end
+    local ancestor = dest
+    while ancestor do
+        if ancestor == obj then return nil, "Нельзя перенести в свою ветвь" end
+        ancestor = idx.objects[ancestor.parentId]
+    end
+    if zone == "child" then return scene, target end
+    if zone == "before" or zone == "after" then return scene, dest.parentId end
+    return nil, "Неизвестная зона"
+end
+
 function M.component(id, key, patch)
     local spec = assert(C.GetType(key))
     local props = M.copy(spec.defaults())
