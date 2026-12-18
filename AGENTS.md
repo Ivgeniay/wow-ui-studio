@@ -1,6 +1,6 @@
 # WoW UI Studio
 
-STEP 04 — Visual Editor версии 0.4.0. Основное задание в tasks/STEP_04_VISUAL_EDITOR.md, контракты в docs/runtime-core.md и docs/built-in-components.md. Редактор описан в docs/visual-editor.md. STEP 03 принят оператором 21/21 PASS. Не начинать STEP 05, Data Binding, LuaBehaviour или NodeGraph без отдельного задания.
+STEP 04.1 — Editor Workflow & UX версии 0.4.1. Основное задание в tasks/STEP_04_1_EDITOR_WORKFLOW.md, контракты в docs/runtime-core.md и docs/built-in-components.md. Редактор описан в docs/visual-editor.md. STEP 04 принят оператором 21/21 PASS. Не начинать STEP 05, Data Binding, LuaBehaviour или NodeGraph без отдельного задания.
 Целевая среда — русский Lasthavens в Chrome на macOS, WotLK 3.3.5a (12340), Interface 30300, Lua 5.1.
 
 - Использовать API WotLK. Названия и иконки получать из GetSpellInfo по ID. Особенности клиента описаны в README.md.
@@ -13,7 +13,9 @@ STEP 04 — Visual Editor версии 0.4.0. Основное задание в
 - Core.lua отвечает за единый запуск. HunterButton.lua остаётся отдельной демонстрацией. В ядро не добавлять знания о классах и способностях.
 - В WoWUIStudioDB.project хранить только данные. Изменения проводить через Project и Runtime с проверкой копии до применения. В бою отклонять мутации без очереди.
 - Синхронизировать версию и порядок TOC со сборкой и проверкой ZIP. Запускать luac 5.1, четыре Lua-теста, сборку и проверку архива по README.
-- Вести REPORT.md, TESTS.md и GIT.md в report/STEP_04_VISUAL_EDITOR/. Работать в feature/step-04-visual-editor. До игровой приёмки не сливать в main.
+- Вести REPORT.md, TESTS.md и GIT.md в report/STEP_04_1_EDITOR_WORKFLOW/. Работать в feature/step-04-1-editor-workflow. До игровой приёмки не сливать в main.
 - База версии 1, проект схемы 2. Сохранять монотонный nextId и прежние ID. Пользоваться Project API, сохранять порядок Transform → остальные и SecureAction → KeyBinding.
 - Не смешивать обычные и защищённые пулы, не перезаписывать защищённый OnClick и чужие привязки. Очищать ресурсы при деактивации и выгрузке. Демо создавать только явно.
 - В Edit использовать независимые рамки под UIParent, приостанавливать свои клавиши через Runtime. В бою закрывать инструменты, отменять черновики и переносить только восстановление клавиш. Состояние редактора не сохранять.
+- Перемещать ветви через Project.MoveObject по ID внутри пользовательской сцены с сохранением локального Transform. Создавать недостающий SecureAction только в одной операции AddComponent с KeyBinding.
+- Вставлять ID только в текущий EditBox редактора. Не менять защищённые кнопки, чат и обработчики книги. Брать Spell ID из ссылки точного слота.
