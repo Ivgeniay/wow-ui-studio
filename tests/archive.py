@@ -17,4 +17,8 @@ with ZipFile("artifacts/WoWUIStudio-0.5.0.zip") as archive:
         assert data == (Path("addon") / name).read_bytes()
         assert "WebPolls.lua" not in name
         assert b"WebPolls.lua" not in data and b"117L" not in data
-print("ZIP OK")
+    with ZipFile("artifacts/WoWUIStudio-0.5.0-no-probe.zip") as safe:
+        assert safe.testzip() is None and safe.namelist() == archive.namelist()[:-1]
+        for name in safe.namelist():
+            assert safe.read(name) == archive.read(name)
+print("ZIP + no-probe OK")

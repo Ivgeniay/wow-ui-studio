@@ -11,9 +11,10 @@ for line in ["## Interface: 30300", "## Version: 0.5.0", "## SavedVariables: WoW
 if [s for s in toc if s.strip() and not s.startswith("#")] != files[1:]:
     raise ValueError("Unexpected TOC load order")
 
-output = root / "artifacts" / "WoWUIStudio-0.5.0.zip"
-output.parent.mkdir(exist_ok=True)
-with ZipFile(output, "w", ZIP_DEFLATED) as archive:
-    for name in files + ["Assets/TextureProbe.tga"]:
-        archive.write(addon / name, f"{addon.name}/{name}")
-print(output)
+for suffix, extra in [("", ["Assets/TextureProbe.tga"]), ("-no-probe", [])]:
+    output = root / "artifacts" / f"WoWUIStudio-0.5.0{suffix}.zip"
+    output.parent.mkdir(exist_ok=True)
+    with ZipFile(output, "w", ZIP_DEFLATED) as archive:
+        for name in files + extra:
+            archive.write(addon / name, f"{addon.name}/{name}")
+    print(output)
