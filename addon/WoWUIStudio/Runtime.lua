@@ -129,3 +129,15 @@ function R.SetProgress(componentId, value)
     if not e or not e.instance.SetProgress then return nil, "expected loaded ProgressBar" end
     return e.instance:SetProgress(value)
 end
+
+-- Coordinates in physical pixels, independent of any overlay's parent.
+function R.Geometry(id)
+    local obj = objects[id]
+    local f = obj and obj.frame
+    if not f then return end
+    local x,y,w,h = f:GetRect()
+    if not x or not y or not w or not h then return end
+    local s = f:GetEffectiveScale()
+    return {x=x*s,y=y*s,width=w*s,height=h*s,scale=s,
+        level=(obj.surface or f):GetFrameLevel(),active=obj.active}
+end

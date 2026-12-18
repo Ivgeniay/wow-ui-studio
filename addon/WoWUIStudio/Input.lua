@@ -141,10 +141,14 @@ B.define("SecureAction", {
     return button
 end)
 
-local bound, owners = {}, {}
+local bound, owners, live = {}, {}, {}
+local paused = false
 local function conflict(key, id)
     if type(GetBindingAction) ~= "function" or type(SetOverrideBindingClick) ~= "function"
         or type(ClearOverrideBindings) ~= "function" then return "override bindings unavailable" end
+    for other, binding in pairs(live) do
+        if other ~= id and binding.key == key then return "WUIS: " .. key .. " занята" end
+    end
     if bound[key] and bound[key] ~= id then return "WUIS: " .. key .. " занята" end
     local action = GetBindingAction(key)
     if not bound[key] and (not action or action == "") then action = GetBindingAction(key,true) end
@@ -178,24 +182,52 @@ end
 
 function w.Runtime.IsBound(id, key) return bound[key] == id and id ~= nil end
 
+-- Keep logical reservations while native overrides are absent.
+function w.Runtime.PauseBindings(value)
+    if InCombatLockdown() then return nil, "Combat Lockdown" end
+    paused = value
+    local errors = {}
+    for id, binding in pairs(live) do
+        local ok, err = pcall(value and binding.release or binding.install, binding)
+        if not ok then
+            if not value then pcall(binding.release, binding) end
+            errors[#errors+1] = id .. " " .. tostring(err)
+        end
+    end
+    if #errors > 0 then return nil, table.concat(errors, ", ") end
+    return true
+end
+
 B.define("KeyBinding", {
     key=field("Клавиша",""),
     mouseButton=field("Кнопка","LeftButton",{enum={"LeftButton","RightButton"}})
 }, function(ctx, def)
     local p, binding = def.properties, {}
-    function binding:OnEnable()
-        if p.key == "" then return end
+    binding.key = p.key
+    function binding:install()
+        if self.owner then return end
+        local err = conflict(p.key, def.id)
+        if err then error(err) end
         self.owner = table.remove(owners) or CreateFrame("Frame",nil,UIParent)
         local result = SetOverrideBindingClick(self.owner,false,p.key,ctx.owner.surface:GetName(),p.mouseButton)
         assert(result ~= false, "override binding rejected")
         bound[p.key] = def.id
     end
-    function binding:OnDisable()
+    function binding:release()
         if not self.owner then return end
         ClearOverrideBindings(self.owner)
         bound[p.key] = nil
         table.insert(owners,self.owner)
         self.owner = nil
+    end
+    function binding:OnEnable()
+        if p.key == "" then return end
+        live[def.id] = self
+        if not paused then self:install() end
+    end
+    function binding:OnDisable()
+        live[def.id] = nil
+        self:release()
     end
     binding.OnDestroy = binding.OnDisable
     return binding

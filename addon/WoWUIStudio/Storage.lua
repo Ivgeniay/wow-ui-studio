@@ -120,6 +120,8 @@ local function remove(list, id)
 end
 
 -- Edit an isolated candidate, validate it, apply one scene, then publish both copies.
+local revision = 0
+function P.Revision() return revision end
 local function edit(change)
     return guarded(function()
         checkStorage()
@@ -128,10 +130,20 @@ local function edit(change)
         local index = M.index(data)
         local scene = index.scenes[id]
         local order = scene and scene.enabled and index.order[id] or nil
+        revision = revision + 1
         local ok, err = apply(id, order, changed)
         if not ok then error(err) end
         save(data)
         return result or true
+    end)
+end
+
+function P.Rename(id, name)
+    return edit(function(_, idx)
+        local entry = assert(idx.scenes[id] or idx.objects[id], "unknown scene/object")
+        assert(type(name) == "string" and name:find("%S"), "Введите имя")
+        entry.name = name
+        return (idx.scenes[id] or idx.owner[id]).id
     end)
 end
 
