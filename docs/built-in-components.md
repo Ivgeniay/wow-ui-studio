@@ -1,4 +1,4 @@
-# Встроенные компоненты 0.4.2
+# Встроенные компоненты 0.4.3
 
 В одном объекте допустим один экземпляр каждого типа. Первый компонент всегда включённый Transform. Все прочие можно отдельно выключить. Независимые компоненты можно добавлять в любом порядке. KeyBinding требует предшествующий SecureAction. Сначала удаляйте привязку, затем действие. Состояние объекта и родителей учитывается по [контракту ядра](runtime-core.md).
 
@@ -8,7 +8,7 @@ Components.List() возвращает ключи, Components.GetType(key).field
 
 | Тип | Свойства и дефолты | Поведение |
 | --- | --- | --- |
-| Transform | x=0, y=0, width=64, height=64, scale=1, anchor и relativeAnchor=CENTER | Положительные размеры и масштаб, стандартные девять точек привязки. Frame родителя или UIParent |
+| Transform | anchoredPosition 0, sizeDelta 64, scale 1, pivot и anchorMin/Max 0.5 по каждой оси | [Плоские поля X/Y, границы и адаптер](layout-system.md). Визуальные компоненты и поверхность ввода следуют одному носителю |
 | Texture | sourceType=path или spell, path=Interface\\Icons\\INV_Misc_QuestionMark, spellId=1, color RGBA, layer=ARTWORK или BACKGROUND, BORDER, OVERLAY | Заполняет носитель. Путь от каталога с разделителем, без URL, управляющих символов и двух точек. Для spell третье значение GetSpellInfo или знак вопроса |
 | Text | text="" (строка), font=GameFontNormal или GameFontHighlight, GameFontNormalLarge, color RGBA, horizontal=CENTER или LEFT, RIGHT, vertical=MIDDLE или TOP, BOTTOM | FontString с резервным GameFontNormal. Размер и перенос определяет клиент. UTF-8 передаётся целиком |
 | Button | left=true, right=true (boolean) | Фильтры обычной подписки. На защищённое действие не влияют |
@@ -40,7 +40,7 @@ Cooldown запрашивает GetSpellCooldown по имени из GetSpellIn
 ```lua
 local P, R = WoWUIStudio.Project, WoWUIStudio.Runtime
 local scene = assert(P.CreateScene("Panel"))
-local obj = assert(P.CreateObject(scene,"Meter",nil,{width=160,height=32}))
+local obj = assert(P.CreateObject(scene,"Meter",nil,{sizeDeltaX=160,sizeDeltaY=32}))
 local bar = assert(P.AddComponent(obj,"ProgressBar",{value=25}))
 assert(P.AddComponent(obj,"Text",{text="Запас"}))
 local button = assert(P.AddComponent(obj,"Button"))
