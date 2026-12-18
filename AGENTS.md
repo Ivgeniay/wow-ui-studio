@@ -1,6 +1,6 @@
 # WoW UI Studio
 
-STEP 04.3 — RectTransform & Layout System версии 0.4.3. Задание в tasks/STEP_04_3_RECT_TRANSFORM_LAYOUT.md. Контракты в docs/layout-system.md, docs/runtime-core.md, docs/built-in-components.md и docs/visual-editor.md. Оператор принял STEP 04.2 с результатом 17/17 PASS. Не начинать STEP 05, Data Binding, LuaBehaviour или NodeGraph без отдельного задания.
+STEP 04.3 принят оператором, 12/12 PASS без замечаний. STEP 05 выполнять отдельно по tasks/STEP_05_GAME_API_DATA_BINDING.md. STEP 06 не начинать.
 Целевая среда — русский Lasthavens в Chrome на macOS, WotLK 3.3.5a (12340), Interface 30300, Lua 5.1.
 
 - Использовать API WotLK. Названия и иконки получать из GetSpellInfo по ID. Особенности клиента описаны в README.md.
@@ -13,7 +13,7 @@ STEP 04.3 — RectTransform & Layout System версии 0.4.3. Задание �
 - Core.lua отвечает за единый запуск. HunterButton.lua остаётся отдельной демонстрацией. В ядро не добавлять знания о классах и способностях.
 - В WoWUIStudioDB.project хранить только данные. Изменения проводить через Project и Runtime с проверкой копии до применения. В бою отклонять мутации без очереди.
 - Синхронизировать версию и порядок TOC со сборкой и проверкой ZIP. Запускать luac 5.1, пять Lua-тестов, включая tests/layout.lua, сборку и проверку архива по README.
-- Вести REPORT.md, TESTS.md и GIT.md в report/STEP_04_3_RECT_TRANSFORM_LAYOUT/. Работать в feature/step-04-3-rect-transform. До игровой приёмки 0.4.3 и указания оператора не сливать в main.
+- Вести REPORT.md, TESTS.md и GIT.md в report/STEP_04_3_RECT_TRANSFORM_LAYOUT/. Работать в feature/step-04-3-rect-transform. Слияние 04.3 разрешено оператором.
 - Transform хранит только плоские пары anchoredPosition, sizeDelta, scale, pivot, anchorMin и anchorMax с суффиксами X/Y. Layout.lua вычисляет прямоугольники до применения к Frames. В бою отложить служебный пересчёт до выхода.
 - База версии 1, проект схемы 3. Сохранять монотонный nextId и прежние ID. Пользоваться Project API, сохранять порядок Transform → остальные и SecureAction → KeyBinding.
 - Не смешивать обычные и защищённые пулы, не перезаписывать защищённый OnClick и чужие привязки. Очищать ресурсы при деактивации и выгрузке. Демо создавать только явно.
