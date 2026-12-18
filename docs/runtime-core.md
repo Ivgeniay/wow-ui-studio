@@ -1,6 +1,8 @@
-# Runtime Core 0.4.1
+# Runtime Core 0.4.2
 
 ## Данные
+
+С 0.4.2 Workspace.lua хранит компоновку отдельно в WoWUIStudioDB.editorWorkspace версии 1. Поле необязательно. Storage и Project не читают его при проверке проекта. Смена компоновки и resetui обходятся без транзакции проекта, изменения Revision и перезагрузки сцен. [Формат и восстановление](visual-editor.md#компоновка).
 
 Внешняя WoWUIStudioDB сохраняет schemaVersion=1 и поля кнопки x=0, y=200, size=64 (указаны дефолты). В валидную базу STEP 01 при первом входе добавляется только project. Его schemaVersion=2 независима от версии базы и версии ZIP.
 
