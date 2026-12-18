@@ -12,7 +12,7 @@ STEP 05 принят оператором, 21/21 PASS. STEP 06 выполнят�
 
 - Core.lua отвечает за единый запуск. HunterButton.lua остаётся отдельной демонстрацией. В ядро не добавлять знания о классах и способностях.
 - В WoWUIStudioDB.project хранить только данные. Изменения проводить через Project и Runtime с проверкой копии до применения. В бою отклонять мутации без очереди.
-- Синхронизировать версию и порядок TOC со сборкой и проверкой ZIP. Запускать luac 5.1, семь Lua-тестов, включая tests/layout.lua , tests/data.lua и tests/graph.lua, сборку и проверку архива по README.
+- Синхронизировать версию и порядок TOC со сборкой и проверкой ZIP. Запускать luac 5.1, семь Lua-тестов, включая tests/layout.lua, tests/data.lua и tests/graph.lua, сборку и проверку архива по README.
 - Вести REPORT.md, TESTS.md и GIT.md в report/STEP_06_NODEGRAPH_FOUNDATION/. Работать в feature/step-06-nodegraph-foundation. Не сливать в main до приёмки 0.6.0 и разрешения оператора.
 - Transform хранит только плоские пары anchoredPosition, sizeDelta, scale, pivot, anchorMin и anchorMax с суффиксами X/Y. Layout.lua вычисляет прямоугольники до применения к Frames. В бою отложить служебный пересчёт до выхода.
 - База версии 1, проект схемы 5. Сохранять монотонный nextId и прежние ID. Пользоваться Project API, сохранять порядок Transform → остальные и SecureAction → KeyBinding.
