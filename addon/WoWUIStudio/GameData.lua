@@ -240,3 +240,9 @@ function G.Stats()
     end
     return {subscriptions=m,observations=n,ticker=ticking,errors=errors,updates=updates,notifications=notifications}
 end
+
+function G.Snapshot(key,p)
+    local o=observations[G.Normalize(key,p)]
+    if o then return o.value,o.state end
+    return G.Read(key,p)
+end

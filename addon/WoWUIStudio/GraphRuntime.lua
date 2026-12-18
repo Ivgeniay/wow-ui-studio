@@ -1,0 +1,242 @@
+local w=WoWUIStudio
+local G,R,B=w.Graph,w.Runtime,w.Bindings
+local A={limit=256,depth=48,capacity=32,budget=1024,history=32}
+w.GraphRuntime=A
+local live,owners,failed,ready={},{},{},{}
+local frame,generation=nil,0
+local function trace(i,message)
+    local t=i.trace
+    if #t>=A.history then table.remove(t,1) end
+    t[#t+1]=message
+end
+local function failure(i,message)
+    i.errors=i.errors+1
+    i.error=i.graph.."/"..i.id.."#"..i.activation.." "..tostring(message)
+    trace(i,i.error)
+end
+local function invoke(i,event)
+    local memo,snapshots={},{}
+    local function charge(p,depth)
+        i.node=p.id
+        i.ops=i.ops+1
+        if depth>A.depth or i.ops>A.limit then
+            i.over=i.over+1
+            error("budget / depth",0)
+        end
+    end
+    local ctx={log=function(s) trace(i,i.node.." Log "..s) end}
+    function ctx.read(key,params)
+        local id=w.GameData.Normalize(key,params)
+        if not snapshots[id] then snapshots[id]={w.GameData.Snapshot(key,params)} end
+        return unpack(snapshots[id],1,2)
+    end
+    local function inputs(p,depth)
+        return function(k)
+            local link=p.data[k]
+            if not link then return p.c[k] end
+            local src=link.node
+            if not memo[src] then
+                charge(src,depth+1)
+                if src.d.subscribe then
+                    assert(src==event.node,"event scope")
+                    memo[src]=event.payload
+                else
+                    memo[src]=src.d.evaluate(inputs(src,depth+1),src.c,ctx,src)
+                end
+            end
+            local data=memo[src]
+            local v=data[link.port]
+            local key=src.id.."."..link.port
+            i.values[key]=v==nil and (data.status or "Unavailable") or B.Describe(v)
+            i.node=src.id
+            assert(G.types[p.d.inputs[k]].check(v),key.." "..(data.status or "type error"))
+            i.node=p.id
+            return v
+        end
+    end
+    local function execute(p,depth)
+        if not p then return end
+        charge(p,depth)
+        local first,second=p.d.run(ctx,inputs(p,depth),p)
+        trace(i,p.id.." "..p.d.key.." → "..tostring(first))
+        if p.d.writes then memo={} end
+        execute(p.exec[first],depth+1)
+        if second then execute(p.exec[second],depth+1) end
+    end
+    trace(i,event.node.id.." "..event.node.d.key)
+    execute(event.node.exec.exec,1)
+end
+local function drain()
+    local left=A.budget
+    while #ready>0 and left>=A.limit do
+        local i=table.remove(ready,1)
+        local event=table.remove(i.queue,1)
+        i.ops,i.calls=0,i.calls+1
+        local ok,err=pcall(invoke,i,event)
+        left=left-math.max(8,i.ops)
+        i.total=i.total+i.ops
+        if ok then i.streak=0 else
+            failure(i,event.node.id.." → "..tostring(i.node).." "..err)
+            i.streak=i.streak+1
+            if i.streak>=8 then
+                i.muted,i.queue=true,{}
+                trace(i,"muted until reactivation")
+            end
+        end
+        if #i.queue>0 then table.insert(ready,i) end
+    end
+    if #ready==0 then frame:SetScript("OnUpdate",nil) end
+end
+local function enqueue(i,p,payload)
+    if i.muted then return end
+    if #i.queue>=A.capacity then
+        i.over=i.over+1
+        return failure(i,p.id.." queue overflow")
+    end
+    if #i.queue==0 then
+        if #ready==0 then frame:SetScript("OnUpdate",drain) end
+        table.insert(ready,i)
+    end
+    table.insert(i.queue,{node=p,payload=payload})
+end
+local function release(i)
+    live[i.id]=nil
+    for _,stop in ipairs(i.cleanup) do stop() end
+    for n=#ready,1,-1 do if ready[n]==i then table.remove(ready,n) end end
+    if frame and #ready==0 then frame:SetScript("OnUpdate",nil) end
+    for id,keys in pairs(i.claims) do
+        if owners[id] then
+            local removed={}
+            for k in pairs(keys) do
+                if owners[id][k]==i.id then owners[id][k],removed[k]=nil,true end
+            end
+            if not next(owners[id]) then owners[id]=nil end
+            B.Release(id,removed)
+        end
+    end
+end
+function A.Free(id,k)
+    local owner=owners[id] and owners[id][k]
+    if owner then return nil,"owner Behavior "..owner end
+    return true
+end
+local function resolve(idx,obj,p)
+    local kind=p.d.fields.target.component
+    local ref=p.c.target
+    local target=ref=="self" and obj or idx.owner[ref]
+    assert(target and idx.owner[target.id]==idx.owner[obj.id],"Unavailable / scene "..ref)
+    for _,c in ipairs(target.components) do
+        if c.type==kind and (ref=="self" or ref==c.id) then p.target=c.id end
+        assert(c.type~="SecureAction" or not (kind=="Button" or p.d.writes),"SecureAction "..target.id)
+    end
+    return assert(idx.components[p.target],"Unavailable "..kind.." "..ref)
+end
+function A.Check(idx,obj,g,instance)
+    local plan=assert(G.Compile(g))
+    for _,p in ipairs(plan.list) do
+        if p.d.fields.target then
+            local ok,err=pcall(function()
+                local c=resolve(idx,obj,p)
+                if instance then instance.dependencies[c.id]=assert(R.Generation(c.id),"Unavailable "..c.id) end
+                for _,k in ipairs(p.d.writes or {}) do
+                    assert(w.Components.GetType(c.type).fields[k].bind,"forbidden field")
+                    assert(type(c.bindings)~="table" or not c.bindings[k],"Binding "..c.id.."."..k)
+                    if instance then
+                        assert(A.Free(c.id,k))
+                        instance.claims[c.id]=instance.claims[c.id] or {}
+                        instance.claims[c.id][k]=true
+                    end
+                end
+            end)
+            if not ok then error(p.id.." "..err,0) end
+        end
+    end
+    return plan
+end
+local function start(idx,obj,i)
+    local g=assert(idx.project.graphs[i.graph],"missing graph "..i.graph)
+    i.version=g.generation
+    local plan=A.Check(idx,obj,g,i)
+    if not frame then frame=CreateFrame("Frame") end
+    for id,keys in pairs(i.claims) do
+        owners[id]=owners[id] or {}
+        for k in pairs(keys) do owners[id][k]=i.id end
+    end
+    for _,first in ipairs({true,false}) do
+        for _,p in ipairs(plan.events) do
+            if (not not p.d.initial)==first then
+                local stop=p.d.subscribe(p,function(payload) enqueue(i,p,payload) end)
+                if stop then table.insert(i.cleanup,stop) end
+            end
+        end
+    end
+    live[i.id]=i
+end
+function A.Pause()
+    for _,i in pairs(live) do release(i) end
+    failed={}
+end
+function A.Sync(idx)
+    if w.Editor and w.Editor.open then return end
+    idx=idx or w.Model.index(w.Project.Get())
+    for _,i in pairs(live) do
+        local g=idx.project.graphs[i.graph]
+        local keep=g and i.version==g.generation
+        for id,gen in pairs(i.dependencies) do if R.Generation(id)~=gen then keep=false end end
+        if not keep then release(i) end
+    end
+    failed={}
+    for _,scene in ipairs(idx.project.scenes) do
+        for _,obj in ipairs(idx.order[scene.id]) do
+            for _,c in ipairs(obj.components) do
+                if c.type=="Behavior" and R.Generation(c.id) and not live[c.id] and c.properties.graphId~="" then
+                    generation=generation+1
+                    local i={id=c.id,object=obj.id,scene=scene.id,graph=c.properties.graphId,activation=generation,
+                        claims={},dependencies={[c.id]=R.Generation(c.id)},cleanup={},queue={},values={},trace={},
+                        errors=0,streak=0,over=0,calls=0,total=0}
+                    local ok,err=pcall(start,idx,obj,i)
+                    if not ok then release(i) failed[c.id]=i.graph.." "..tostring(err) end
+                end
+            end
+        end
+    end
+end
+function A.Stats()
+    local s={instances=0,owners=0,pending=0,subscriptions=0,trace=0,handlers=#ready>0 and 1 or 0}
+    for _,i in pairs(live) do
+        s.instances=s.instances+1
+        s.pending=s.pending+#i.queue
+        s.trace=s.trace+#i.trace
+        s.subscriptions=s.subscriptions+#i.cleanup
+    end
+    for _,keys in pairs(owners) do for _ in pairs(keys) do s.owners=s.owners+1 end end
+    return s
+end
+function A.Inspect(id)
+    local i=live[id]
+    if not i then return nil,failed[id] or "Inactive" end
+    return w.Model.copy({activation=i.activation,graph=i.graph,object=i.object,scene=i.scene,errors=i.errors,
+        error=i.error,over=i.over,values=i.values,trace=i.trace,calls=i.calls,total=i.total,claims=i.claims,
+        pending=#i.queue,subscriptions=#i.cleanup,muted=i.muted})
+end
+function A.Report(id)
+    local s,d=A.Stats(),w.GameData.Stats()
+    local lines={("instances=%d pending=%d owners=%d subs=%d watchers=%d"):format(
+        s.instances,s.pending,s.owners,s.subscriptions,d.observations)}
+    for k,v in pairs(failed) do if not id or k==id then table.insert(lines,k.." "..v) end end
+    for k,i in pairs(live) do
+        if not id or k==id then
+            table.insert(lines,("%s #%d graph=%s self=%s calls=%d ops=%d errors=%d overflow=%d subs=%d %s"):format(
+                k,i.activation,i.graph,i.object,i.calls,i.total,i.errors,i.over,#i.cleanup,i.muted and "muted" or ""))
+            if i.error then table.insert(lines,i.error) end
+            if id then
+                for target,keys in pairs(i.claims) do
+                    for field in pairs(keys) do table.insert(lines,"owns "..target.."."..field) end
+                end
+                for port,value in pairs(i.values) do table.insert(lines,port.." = "..value) end
+                for _,v in ipairs(i.trace) do table.insert(lines,v) end
+            end
+        end
+    end
+    return table.concat(lines,"\n")
+end

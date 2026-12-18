@@ -191,7 +191,7 @@ for _,c in ipairs(legacy) do
 end
 assert(mock.boot())
 w=WoWUIStudio
-assert(w.Project.Get().schemaVersion==4 and w.Project.Get().nextId==old.nextId)
+assert(w.Project.Get().schemaVersion==5 and w.Project.Get().nextId==old.nextId)
 assert(w.Bindings.Status(text,"text")=="Error" and w.Project.SetBinding(text,"text",nil))
 assert(w.Project.RemoveScene(scene) and w.GameData.Stats().observations==0)
 GetNumMacroIcons,GetNumSpellTabs=nil,nil

@@ -135,7 +135,7 @@ assert(WoWUIStudioDB.project==old and old.schemaVersion==1)
 old.scenes[1].objects[2].parentId="object-9"
 assert(boot() and boot())
 local data=P.Get()
-assert(data.schemaVersion==4 and data.nextId==40 and WoWUIStudioDB.x==7 and WoWUIStudioDB.size==40)
+assert(data.schemaVersion==5 and data.nextId==40 and WoWUIStudioDB.x==7 and WoWUIStudioDB.size==40)
 assert(data.scenes[1].objects[2].parentId=="object-9" and data.scenes[1].objects[1].components[1].properties.anchoredPositionX==17)
 data.nextId=39
 reject(P.Validate(data))
@@ -146,7 +146,7 @@ local c=assert(P.AddComponent(o,"Button"))
 assert(P.RemoveComponent(c) and P.RemoveObject(o) and boot())
 local nextObj=assert(P.CreateObject(user,"next"))
 assert(nextObj~=o and P.AddComponent(nextObj,"Button")~=c)
-assert(#C.List()==8 and WoWUIStudio.Command("components"):find("SecureAction"))
+assert(#C.List()==9 and WoWUIStudio.Command("components"):find("SecureAction"))
 for _,key in ipairs(C.List()) do
     local spec=assert(C.GetType(key))
     local props=spec.defaults()
@@ -353,7 +353,7 @@ assert(db.project==previous and previous.schemaVersion==2 and not R.IsSceneLoade
 fault=nil
 assert(boot() and boot())
 assert(db.editorWorkspace==workspace and db.x==7 and db.y==90 and db.size==40)
-assert(db.project.nextId==73 and db.project.schemaVersion==4 and overrides.F6)
+assert(db.project.nextId==73 and db.project.schemaVersion==5 and overrides.F6)
 local migrated=P.Get().scenes[1].objects[2]
 assert(migrated.parentId==parent.id and migrated.id==leaf.id and migrated.components[3].id=="binding")
 assert(migrated.components[1].properties.anchoredPositionX==17*.4 and not migrated.components[1].properties.x)

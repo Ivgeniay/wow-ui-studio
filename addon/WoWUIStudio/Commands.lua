@@ -28,6 +28,15 @@ local function status(data)
 end
 
 function studio.Command(message)
+    local demo=message:match("^graphdemo%s+(%w+)$")
+    if demo then
+        local ok,result,err=pcall(studio.GraphDemo,demo)
+        if ok then return result,err end
+        return nil,tostring(result)
+    end
+    if message=="graphs" then return studio.GraphRuntime.Report() end
+    local behavior=message:match("^graphs%s+(%S+)$")
+    if behavior then return studio.GraphRuntime.Report(behavior) end
     if message:match("^%s*resetui%s*$") then return studio.Editor.resetUI() end
     local objectId=message:match("^%s*layout%s+(%S+)%s*$")
     if objectId then

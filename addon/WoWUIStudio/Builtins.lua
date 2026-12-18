@@ -73,5 +73,6 @@ function w.RegisterBuiltins()
     for _, key in ipairs({"Texture","Text","Button","SecureAction","ProgressBar","Cooldown","KeyBinding"}) do
         assert(w.Components.Register(key, specs[key]))
     end
+    if specs.Behavior then assert(w.Components.Register("Behavior",specs.Behavior)) end
     registered = true
 end

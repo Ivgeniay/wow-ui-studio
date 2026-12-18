@@ -2,6 +2,11 @@ local studio = WoWUIStudio
 local R, loaded, objects, components = {}, {}, {}, {}
 studio.Runtime = R
 
+local generation=0
+function R.Generation(id)
+    local e=components[id]
+    return e and e.active and e.generation
+end
 function R.IsSceneLoaded(id) return loaded[id] ~= nil end
 
 local function snapshot(item)
@@ -65,9 +70,11 @@ local function populate(scene, order, active)
                 scene.list[#scene.list+1] = e
             end
             if active[c.id] and not e.active then
+                generation=generation+1
+                e.generation=generation
                 e.active = true
                 invoke(e, "OnEnable")
-                if c.bindings then studio.Bindings.Attach(c,e.instance) end
+                if studio.Bindings then studio.Bindings.Attach(c,e.instance) end
             end
         end
     end
@@ -130,6 +137,10 @@ function R.SetProgress(componentId, value)
     local e = components[componentId]
     if not e or not e.instance.SetProgress then return nil, "expected loaded ProgressBar" end
     if studio.Bindings and studio.Bindings.HasRange(componentId) then return nil,"bound ProgressBar" end
+    if studio.GraphRuntime then
+        local ok,err=studio.GraphRuntime.Free(componentId,"value")
+        if not ok then return nil,err end
+    end
     return e.instance:SetProgress(value)
 end
 

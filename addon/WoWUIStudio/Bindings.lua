@@ -68,6 +68,11 @@ function B.Validate(kind,key,b,strict)
     end
     return nil,"Проверьте тип и параметры преобразования"
 end
+function B.Convert(c,value)
+    local spec=assert(converters[c.type])
+    assert(shape(c,B.Default(c.type)) and type(value)==spec.from,"invalid converter")
+    return spec.run(value,c)
+end
 local function same(a,b)
     if type(a)~="table" then return a==b end
     for i=1,4 do if a[i]~=b[i] then return false end end
@@ -81,6 +86,7 @@ local function render(s)
         row.status=row.state
         if row.state=="Active" then nextValues[k]=row.value end
     end
+    for k,v in pairs(s.overrides) do nextValues[k]=v end
     if s.kind=="ProgressBar" then
         if nextValues.min>=nextValues.max then
             for _,k in ipairs({"min","max","value"}) do
@@ -106,12 +112,12 @@ function B.Restore()
     end
 end
 function B.Attach(c,instance)
-    if type(c.bindings)~="table" or not next(c.bindings) then return end
     local spec=w.Components.GetType(c.type)
-    local s={id=c.id,kind=c.type,props=c.properties,last=c.properties,rows={},view=instance.view,apply=spec.apply}
+    if not spec.apply then return end
+    local s={id=c.id,kind=c.type,props=c.properties,last=c.properties,rows={},overrides={},view=instance.view,apply=spec.apply}
     live[c.id]=s
     local function flush() render(s) end
-    for k,b in pairs(c.bindings) do
+    for k,b in pairs(type(c.bindings)=="table" and c.bindings or {}) do
         local row={state="Error"}
         s.rows[k]=row
         if B.Validate(c.type,k,b) then
@@ -151,4 +157,26 @@ end
 function B.Describe(v)
     if type(v)=="table" then return table.concat(v,",") end
     return tostring(v)
+end
+
+-- Both writers feed one renderer. Failed native calls retain the last good override.
+function B.Override(id,values)
+    local s=assert(live[id],"Unavailable "..id)
+    assert(not s.blocked,s.blocked)
+    local previous=copy(s.overrides)
+    local candidate=copy(s.last)
+    for k,v in pairs(values) do candidate[k]=v end
+    assert(w.Components.GetType(s.kind).validate(candidate))
+    for k,v in pairs(values) do s.overrides[k]=v end
+    render(s)
+    if s.blocked then
+        s.overrides=previous
+        error(s.blocked)
+    end
+end
+function B.Release(id,fields)
+    local s=live[id]
+    if not s then return end
+    for k in pairs(fields) do s.overrides[k]=nil end
+    render(s)
 end

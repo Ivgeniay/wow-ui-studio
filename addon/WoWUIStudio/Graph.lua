@@ -1,0 +1,224 @@
+local w=WoWUIStudio
+local G={types={},defs={},events={},maxNodes=128,maxEdges=384}
+w.Graph=G
+local copy,edit=w.Model.copy,w.Storage.EditGraph
+local function number(v) return type(v)=="number" and math.abs(v)<math.huge end
+local function stringValue(v) return type(v)=="string" and #v<=256 end
+function G.Type(key,default,check)
+    assert(not G.types[key])
+    G.types[key]={default=default,check=check}
+end
+G.Type("Number",0,number)
+G.Type("Boolean",false,function(v) return type(v)=="boolean" end)
+G.Type("String","",stringValue)
+G.Type("Color",{1,1,1,1},function(v)
+    if type(v)~="table" then return false end
+    for i=1,4 do if not number(v[i]) or v[i]<0 or v[i]>1 then return false end end
+    for k in pairs(v) do if not number(k) or k%1~=0 or k<1 or k>4 then return false end end
+    return true
+end)
+G.Type("SpellID",1,function(v) return number(v) and v%1==0 and v>0 and v<=2147483647 end)
+G.Type("AssetID","solid",function(v) return stringValue(v) and w.Assets.Resolve({sourceType="asset",assetId=v}) end)
+for _,kind in ipairs({"ObjectRef","ComponentRef"}) do
+    G.Type(kind,"self",function(v) return stringValue(v) and v~="" end)
+end
+G.Type("Exec",nil,function() return false end)
+function G.Register(key,d)
+    assert(not G.defs[key])
+    d.key,d.version,d.inputs,d.outputs,d.fields=key,d.version or 1,d.inputs or {},d.outputs or {},d.fields or {}
+    d.hint=d.hint or d.category.." / "..key
+    if d.subscribe then G.events[key]=d end
+    G.defs[key]=d
+end
+function G.Find(g,id)
+    for _,n in ipairs(g.nodes) do if n.id==id then return n end end
+end
+local function config(d,values)
+    local c={}
+    for k,f in pairs(d.fields) do
+        local v=f.default
+        if v==nil then v=G.types[f.type].default end
+        c[k]=copy(v)
+    end
+    for k,v in pairs(values or {}) do c[k]=copy(v) end
+    return c
+end
+local function validate(d,c)
+    for k in pairs(c) do assert(d.fields[k],"unknown "..k) end
+    for k,f in pairs(d.fields) do
+        assert(G.types[f.type].check(c[k]),k.." expected "..f.type)
+        if f.choices then
+            local found
+            for _,v in ipairs(f.choices) do if v==c[k] then found=true end end
+            assert(found,"invalid "..k)
+        end
+    end
+    if d.check then d.check(c) end
+end
+
+-- Structural validation also runs for drafts. Reachability and required inputs are launch checks.
+local function compile(g,draft)
+    assert(#g.nodes<=G.maxNodes and #g.edges<=G.maxEdges,"graph size limit")
+    local plan={byId={},list={},events={}}
+    local at="graph"
+    local function check()
+        for _,n in ipairs(g.nodes) do
+            at=n.id
+            local d=G.defs[n.type]
+            if not d or n.version~=d.version then
+                assert(draft,"unsupported "..tostring(n.type).." v"..tostring(n.version))
+                d=nil
+            end
+            if d and not draft then validate(d,n.config) end
+            local p={id=n.id,d=d,c=n.config,data={},exec={},next={},roots={}}
+            plan.byId[n.id]=p
+            table.insert(plan.list,p)
+            if d and d.subscribe then table.insert(plan.events,p) end
+        end
+        for _,e in ipairs(g.edges) do
+            at=e.id
+            local a,b=plan.byId[e.from],plan.byId[e.to]
+            assert(a and b and a~=b,"dangling or self edge")
+            if a.d and b.d then
+                local t=a.d.outputs[e.out]
+                assert(t and t==b.d.inputs[e.input],"incompatible "..a.id.."."..e.out.." → "..b.id.."."..e.input)
+                if t=="Exec" then
+                    assert(not a.exec[e.out],"occupied output")
+                    a.exec[e.out]=b
+                else
+                    assert(not b.data[e.input],"occupied input")
+                    b.data[e.input]={node=a,port=e.out}
+                end
+                table.insert(a.next,b)
+            end
+        end
+        local sorted={}
+        local function visit(p)
+            at=p.id
+            assert(not p.visiting,"cycle")
+            if p.done then return end
+            p.visiting=true
+            for _,child in ipairs(p.next) do visit(child) end
+            p.done,p.visiting=true,nil
+            table.insert(sorted,p)
+        end
+        for _,p in ipairs(plan.list) do visit(p) end
+        for i=#sorted,1,-1 do
+            local p=sorted[i]
+            if p.d and p.d.subscribe then p.roots[p.id]=true end
+            for _,dest in pairs(p.exec) do
+                for root in pairs(p.roots) do dest.roots[root]=true end
+            end
+        end
+        -- Propagate all consuming event contexts backwards through pure dependencies.
+        for _,p in ipairs(sorted) do
+            at=p.id
+            for k,link in pairs(p.data) do
+                for root in pairs(p.roots) do
+                    assert(not link.node.d.subscribe or root==link.node.id,"event scope "..k)
+                    link.node.roots[root]=true
+                end
+            end
+            if not draft then
+                for k,t in pairs(p.d.inputs) do
+                    if t=="Exec" then assert(next(p.roots),"disconnected Exec")
+                    else assert(p.data[k] or p.d.literal and p.d.literal[k],"missing "..k) end
+                end
+            end
+        end
+        if not draft then assert(#plan.events>0,"missing event") end
+    end
+    local ok,err=pcall(check)
+    if not ok then error(at.." • "..tostring(err),0) end
+    return plan
+end
+function G.Compile(g)
+    local ok,p=pcall(compile,g)
+    if ok then return p end
+    return nil,tostring(p)
+end
+local function nameOf(name)
+    assert(stringValue(name) and name:find("%S"),"Введите имя")
+    return name
+end
+function G.Create(name)
+    return edit(nil,function(_,allocate,graphs)
+        local id=allocate()
+        graphs[id]={id=id,name=nameOf(name),generation=1,nodes={},edges={}}
+        return id
+    end)
+end
+function G.Rename(id,name) return edit(id,function(g) g.name=nameOf(name) end,true) end
+function G.Delete(id)
+    return edit(id,function(_,_,graphs,idx)
+        for _,c in pairs(idx.components) do
+            assert(c.type~="Behavior" or c.properties.graphId~=id,"Использует "..c.id)
+        end
+        graphs[id]=nil
+    end)
+end
+local function position(x,y)
+    assert(number(x) and number(y) and math.abs(x)<=100000 and math.abs(y)<=100000,"position limit")
+    return {x=x,y=y}
+end
+function G.Move(id,node,x,y)
+    return edit(id,function(g) assert(G.Find(g,node)).position=position(x,y) end,true)
+end
+function G.View(id,x,y,z)
+    return edit(id,function(g)
+        assert(number(z) and z>=.5 and z<=1.5)
+        g.view=position(x,y)
+        g.view.zoom=z
+    end,true)
+end
+local function connect(g,allocate,a,out,b,input,replace)
+    local src,dst=assert(G.Find(g,a)),assert(G.Find(g,b))
+    local def=assert(G.defs[src.type])
+    assert(def.version==src.version and assert(G.defs[dst.type]).version==dst.version,"unsupported")
+    for i=#g.edges,1,-1 do
+        local e=g.edges[i]
+        if e.to==b and e.input==input then
+            assert(e.from~=a or e.out~=out,"duplicate edge")
+            if replace and def.outputs[out]~="Exec" then table.remove(g.edges,i) end
+        end
+    end
+    local id=allocate()
+    table.insert(g.edges,{id=id,from=a,out=out,to=b,input=input})
+    compile(g,true)
+    return id
+end
+function G.Link(id,a,out,b,input,replace)
+    return edit(id,function(g,alloc) return connect(g,alloc,a,out,b,input,replace) end)
+end
+function G.Add(id,key,values,x,y,link)
+    return edit(id,function(g,alloc)
+        local d=assert(G.defs[key],"unknown type")
+        local c=config(d,values)
+        validate(d,c)
+        local n={id=alloc(),type=key,version=d.version,config=c,position=position(x or 0,y or 0)}
+        assert(#g.nodes<G.maxNodes,"node limit")
+        table.insert(g.nodes,n)
+        if link then connect(g,alloc,link.from,link.out,n.id,link.input) end
+        return n.id
+    end)
+end
+function G.Configure(id,node,patch)
+    return edit(id,function(g)
+        local n=assert(G.Find(g,node))
+        local d=assert(G.defs[n.type])
+        assert(n.version==d.version,"unsupported version")
+        for k,v in pairs(patch) do n.config[k]=copy(v) end
+        validate(d,n.config)
+    end)
+end
+function G.Remove(id,item)
+    return edit(id,function(g)
+        local found
+        for i,n in ipairs(g.nodes) do if n.id==item then table.remove(g.nodes,i) found=true break end end
+        for i=#g.edges,1,-1 do
+            local e=g.edges[i]
+            if e.from==item or e.to==item or e.id==item then table.remove(g.edges,i) found=true end
+        end
+        assert(found,"unknown ID")
+    end)
+end

@@ -272,6 +272,7 @@ end
 
 local function resume()
     E.pending=nil
+    w.GraphRuntime.Sync()
     local ok,err=R.PauseBindings(false)
     if not ok then DEFAULT_CHAT_FRAME:AddMessage("WUIS • Не восстановлены клавиши: "..err) end
 end
@@ -319,6 +320,7 @@ function E.toggle()
         if not E.layer then E.setupCanvas() end
         assert(R.PauseBindings(true))
         E.open,E.elapsed=true,0
+        w.GraphRuntime.Pause()
         E.loadWorkspace()
         E.root:Show()
         E.refresh()

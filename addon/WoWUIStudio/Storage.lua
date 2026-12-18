@@ -101,8 +101,8 @@ function S.Load()
         elseif legacy == 2 then
             M.index(data, 2)
         end
-        if legacy == 1 or legacy == 2 or legacy == 3 then
-            data.schemaVersion = 4
+        if legacy == 1 or legacy == 2 or legacy == 3 or legacy == 4 then
+            data.schemaVersion,data.graphs = 5,{}
         end
         local index = M.index(data)
         -- Reject unsafe computed bounds before publishing migrated data.
@@ -110,7 +110,7 @@ function S.Load()
         database, WoWUIStudioDB = db, db
         -- Keep the original SavedVariables tree until legacy scenes start successfully.
         project,persisted = data,db.project
-        if legacy == 4 then save(data) end
+        if legacy == 5 then save(data) end
         local failure
         for _, scene in ipairs(data.scenes) do
             if scene.enabled then
@@ -119,7 +119,8 @@ function S.Load()
             end
         end
         if failure then error(failure) end
-        if legacy ~= 4 then save(data) end
+        if legacy ~= 5 then save(data) end
+        if studio.GraphRuntime then studio.GraphRuntime.Sync(index) end
         return true
     end)
 end
@@ -165,6 +166,7 @@ local function edit(change)
         if scene and not order then checkBounds(index.order[id]) end
         revision = revision + 1
         local ok, err = apply(id, order, changed)
+        if studio.GraphRuntime then studio.GraphRuntime.Sync(ok and index or M.index(project)) end
         if not ok then error(err) end
         save(data)
         return result or true
@@ -317,6 +319,7 @@ function P.SetBinding(id,key,b)
         assert(type(key)=="string","invalid binding target")
         if type(c.bindings)~="table" then c.bindings={} end
         if b~=nil then
+            if studio.GraphRuntime then assert(studio.GraphRuntime.Free(id,key)) end
             local value=M.copy(b)
             assert(studio.Bindings.Validate(c.type,key,value,true))
             c.bindings[key]=value
@@ -340,5 +343,24 @@ function studio.CreateSmokeScene()
         }}}
         table.insert(data.scenes, scene)
         return scene.id, scene.id
+    end)
+end
+
+-- Graph edits never require a scene rebuild. Only executable changes bump generation.
+function S.EditGraph(id, operation, metadata)
+    return guarded(function()
+        checkStorage()
+        local data=M.copy(project)
+        local idx=M.index(data)
+        local g=id and assert(data.graphs[id],"Нет графа")
+        local result=operation(g,function() return newId(idx) end,data.graphs,idx)
+        if g and not metadata then g.generation=g.generation+1 end
+        idx=M.index(data)
+        save(data)
+        if not metadata then
+            revision=revision+1
+            studio.GraphRuntime.Sync(idx)
+        end
+        return result or true
     end)
 end
