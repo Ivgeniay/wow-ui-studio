@@ -1,6 +1,6 @@
 # WoW UI Studio
 
-STEP 03 — встроенные компоненты версии 0.3.0. Основное задание в tasks/STEP_03_BUILT_IN_COMPONENTS.md, контракты в docs/runtime-core.md и docs/built-in-components.md. STEP 02 принят оператором 15/15 PASS. Не начинать STEP 04, редактор или NodeGraph без отдельного задания.
+STEP 04 — Visual Editor версии 0.4.0. Основное задание в tasks/STEP_04_VISUAL_EDITOR.md, контракты в docs/runtime-core.md и docs/built-in-components.md. Редактор описан в docs/visual-editor.md. STEP 03 принят оператором 21/21 PASS. Не начинать STEP 05, Data Binding, LuaBehaviour или NodeGraph без отдельного задания.
 Целевая среда — русский Lasthavens в Chrome на macOS, WotLK 3.3.5a (12340), Interface 30300, Lua 5.1.
 
 - Использовать API WotLK. Названия и иконки получать из GetSpellInfo по ID. Особенности клиента описаны в README.md.
@@ -12,7 +12,8 @@ STEP 03 — встроенные компоненты версии 0.3.0. Осн
 
 - Core.lua отвечает за единый запуск. HunterButton.lua остаётся отдельной демонстрацией. В ядро не добавлять знания о классах и способностях.
 - В WoWUIStudioDB.project хранить только данные. Изменения проводить через Project и Runtime с проверкой копии до применения. В бою отклонять мутации без очереди.
-- Синхронизировать версию и порядок TOC со сборкой и проверкой ZIP. Запускать luac 5.1, три Lua-теста, сборку и проверку архива по README.
-- Вести REPORT.md, TESTS.md и GIT.md в report/STEP_03_BUILT_IN_COMPONENTS/. Работать в feature/step-03-built-in-components. До игровой приёмки не сливать в main.
+- Синхронизировать версию и порядок TOC со сборкой и проверкой ZIP. Запускать luac 5.1, четыре Lua-теста, сборку и проверку архива по README.
+- Вести REPORT.md, TESTS.md и GIT.md в report/STEP_04_VISUAL_EDITOR/. Работать в feature/step-04-visual-editor. До игровой приёмки не сливать в main.
 - База версии 1, проект схемы 2. Сохранять монотонный nextId и прежние ID. Пользоваться Project API, сохранять порядок Transform → остальные и SecureAction → KeyBinding.
 - Не смешивать обычные и защищённые пулы, не перезаписывать защищённый OnClick и чужие привязки. Очищать ресурсы при деактивации и выгрузке. Демо создавать только явно.
+- В Edit использовать независимые рамки под UIParent, приостанавливать свои клавиши через Runtime. В бою закрывать инструменты, отменять черновики и переносить только восстановление клавиш. Состояние редактора не сохранять.
