@@ -151,7 +151,7 @@ function B.Status(id,key)
     if not s then return "Inactive" end
     local r=s.rows[key]
     local value=s.last[key]
-    return s.blocked and "Error" or r and r.status or "Static",
+    return s.blocked and "Error" or r and r.status or s.overrides[key]~=nil and "Graph" or "Static",
         type(value)=="table" and copy(value) or value,s.blocked
 end
 function B.Describe(v)
@@ -165,8 +165,12 @@ function B.Override(id,values)
     assert(not s.blocked,s.blocked)
     local previous=copy(s.overrides)
     local candidate=copy(s.last)
-    for k,v in pairs(values) do candidate[k]=v end
-    assert(w.Components.GetType(s.kind).validate(candidate))
+    local spec=w.Components.GetType(s.kind)
+    for k,v in pairs(values) do
+        assert(spec.fields[k] and spec.fields[k].bind,"forbidden field")
+        candidate[k]=v
+    end
+    assert(spec.validate(candidate))
     for k,v in pairs(values) do s.overrides[k]=v end
     render(s)
     if s.blocked then

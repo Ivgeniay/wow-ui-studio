@@ -1,7 +1,7 @@
 local w=WoWUIStudio
 local G={types={},defs={},events={},maxNodes=128,maxEdges=384}
 w.Graph=G
-local copy,edit=w.Model.copy,w.Storage.EditGraph
+local copy=w.Model.copy
 local function number(v) return type(v)=="number" and math.abs(v)<math.huge end
 local function stringValue(v) return type(v)=="string" and #v<=256 end
 function G.Type(key,default,check)
@@ -18,7 +18,6 @@ G.Type("Color",{1,1,1,1},function(v)
     return true
 end)
 G.Type("SpellID",1,function(v) return number(v) and v%1==0 and v>0 and v<=2147483647 end)
-G.Type("AssetID","solid",function(v) return stringValue(v) and w.Assets.Resolve({sourceType="asset",assetId=v}) end)
 for _,kind in ipairs({"ObjectRef","ComponentRef"}) do
     G.Type(kind,"self",function(v) return stringValue(v) and v~="" end)
 end
@@ -26,6 +25,15 @@ G.Type("Exec",nil,function() return false end)
 function G.Register(key,d)
     assert(not G.defs[key])
     d.key,d.version,d.inputs,d.outputs,d.fields=key,d.version or 1,d.inputs or {},d.outputs or {},d.fields or {}
+    local modes=(d.subscribe and 1 or 0)+(d.run and 1 or 0)+(d.evaluate and 1 or 0)
+    assert(modes==1 and (not d.writes or d.run),"invalid capability "..key)
+    for _,ports in ipairs({d.inputs,d.outputs}) do
+        for _,kind in pairs(ports) do assert(G.types[kind],"unknown port type "..kind) end
+    end
+    for k,f in pairs(d.fields) do
+        assert(G.types[f.type] and f.type~="Exec","invalid config field "..k)
+        if d.literal and d.literal[k] then assert(d.inputs[k]==f.type,"invalid literal "..k) end
+    end
     d.hint=d.hint or d.category.." / "..key
     if d.subscribe then G.events[key]=d end
     G.defs[key]=d
@@ -69,7 +77,10 @@ local function compile(g,draft)
                 assert(draft,"unsupported "..tostring(n.type).." v"..tostring(n.version))
                 d=nil
             end
-            if d and not draft then validate(d,n.config) end
+            if d and not draft then
+                assert(n.enabled~=false,"disabled node")
+                validate(d,n.config)
+            end
             local p={id=n.id,d=d,c=n.config,data={},exec={},next={},roots={}}
             plan.byId[n.id]=p
             table.insert(plan.list,p)
@@ -137,6 +148,9 @@ function G.Compile(g)
     if ok then return p end
     return nil,tostring(p)
 end
+-- Storage supplies the atomic edit closure. The compiler above needs no active project.
+local edit=w.Storage and w.Storage.EditGraph
+if w.Storage then w.Storage.EditGraph=nil end
 local function nameOf(name)
     assert(stringValue(name) and name:find("%S"),"Введите имя")
     return name

@@ -210,6 +210,7 @@ redraw=function()
     local v=E.graph
     E.blur()
     E.resetPanel(side)
+    v.notice=nil
     button(side,5,110,"+ Узел",function() catalog(30,30) end,true)
     button(side,119,96,"Граф",function() v.selection,v.menu,v.confirm=nil,nil,nil redraw() end)
     button(side,219,102,"Закрыть",function() E.refresh() end)
@@ -341,7 +342,8 @@ local function up(_,key)
         redraw()
     else
         local ok,err=G.View(v.id,v.view.x,v.view.y,v.view.zoom)
-        if not ok then v.view.x,v.view.y=d.left,d.top message(err) paint() end
+        if not ok then v.view.x,v.view.y=d.left,d.top message(err) end
+        paint()
     end
 end
 local function zoom(_,delta)
@@ -373,7 +375,7 @@ local function card(v,n,x,y,z,index,inputs,outputs)
     f:ClearAllPoints()
     f:SetScale(z)
     f:SetPoint("TOPLEFT",canvas,"TOPLEFT",x/z,-y/z)
-    if v.drag and f.record==n then return end
+    if v.drag and f.record==n and f:IsShown() then return end
     E.resetPanel(f)
     f.record=n
     f:SetHeight(31+math.max(#inputs,#outputs)*24)
@@ -509,7 +511,7 @@ function E.graphSnapshot(id)
             f.page.text:SetText((f.offset+1).." / "..#f.lines.." • колесо")
             for j,b in ipairs(f.rows) do
                 local text=f.lines[f.offset+j] or ""
-                local ref=text:match("^(ui%-%d+) ")
+                local ref=not f.id and text:match("^(ui%-%d+) ")
                 b.tip=text
                 b.text:SetText(text)
                 b.run=ref and function() E.graphSnapshot(ref) end

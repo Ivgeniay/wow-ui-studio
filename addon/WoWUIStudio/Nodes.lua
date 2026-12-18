@@ -2,6 +2,9 @@ local w=WoWUIStudio
 local G,B,D=w.Graph,w.Bindings,w.GameData
 local N,T,S,C,X="Number","Boolean","String","Color","Exec"
 local register=G.Register
+G.Type("AssetID","solid",function(v)
+    return G.types.String.check(v) and w.Assets.Resolve({sourceType="asset",assetId=v})
+end)
 w.Builtins.define("Behavior",{graphId=w.Builtins.field("Graph","")},function() return {} end)
 
 local function pure(key,category,inputs,kind,fn,fields)
@@ -112,10 +115,26 @@ end
 local function target(kind)
     return {target={type="ComponentRef",component=kind}}
 end
+-- Button offers one ordinary listener. Share it across graph event adapters.
+local hubs={}
+local function subscribeClick(p,emit)
+    local id=p.target
+    local hub=hubs[id]
+    if not hub then
+        hub={}
+        hub.stop=assert(w.Runtime.SubscribeClick(id,function(object,mouse)
+            for _,send in ipairs(hub) do send({object=object,mouse=mouse}) end
+        end))
+        hubs[id]=hub
+    end
+    table.insert(hub,emit)
+    return function()
+        for i,send in ipairs(hub) do if send==emit then table.remove(hub,i) break end end
+        if #hub==0 then hub.stop() hubs[id]=nil end
+    end
+end
 register("Click",{category="Events",fields=target("Button"),outputs={exec=X,mouse=S,object="ObjectRef"},
-    subscribe=function(p,emit)
-        return assert(w.Runtime.SubscribeClick(p.target,function(id,mouse) emit({object=id,mouse=mouse}) end))
-    end})
+    subscribe=subscribeClick})
 for kind,keys in pairs({Text={"text","color"},Texture={"color"},ProgressBar={"min","max","value","fillColor"}}) do
     for _,k in ipairs(keys) do
         local t=k=="text" and S or (k=="color" or k=="fillColor") and C or N
