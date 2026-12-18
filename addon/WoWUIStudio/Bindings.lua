@@ -91,12 +91,13 @@ local function render(s)
             nextValues.value=math.max(nextValues.min,math.min(nextValues.max,nextValues.value))
         end
     end
-    local dirty={}
+    local dirty=s.retry or {}
+    s.retry=nil
     for k,v in pairs(nextValues) do if not same(v,s.last[k]) then dirty[k]=true end end
     if not next(dirty) then return end
     local ok,err=pcall(s.apply,s.view,nextValues,dirty)
     if ok then s.last=nextValues
-    else s.blocked=tostring(err) end
+    else s.blocked,s.retry=tostring(err),dirty end
 end
 function B.Restore()
     if InCombatLockdown() then return end
@@ -135,11 +136,17 @@ function B.Detach(id)
     -- A disabled instance can be re-enabled without another OnInit.
     if s.apply then pcall(s.apply,s.view,s.props,s.props) end
 end
+function B.HasRange(id)
+    local s=live[id]
+    return s and (s.rows.min or s.rows.max or s.rows.value)
+end
 function B.Status(id,key)
     local s=live[id]
     if not s then return "Inactive" end
     local r=s.rows[key]
-    return s.blocked and "Error" or r and r.status or "Static",s.last[key],s.blocked
+    local value=s.last[key]
+    return s.blocked and "Error" or r and r.status or "Static",
+        type(value)=="table" and copy(value) or value,s.blocked
 end
 function B.Describe(v)
     if type(v)=="table" then return table.concat(v,",") end

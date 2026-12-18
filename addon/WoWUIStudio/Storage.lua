@@ -47,6 +47,15 @@ end
 function P.Validate(data)
     local ok, err = pcall(function()
         local index = M.index(M.copy(data))
+        -- Explicit validation is strict. Loading keeps broken links repairable.
+        for _,c in pairs(index.components) do
+            if c.bindings~=nil then
+                assert(type(c.bindings)=="table","invalid bindings")
+                for key,b in pairs(c.bindings) do
+                    assert(studio.Bindings.Validate(c.type,key,b))
+                end
+            end
+        end
         for _,order in pairs(index.order) do checkBounds(order) end
     end)
     if not ok then return nil, tostring(err) end

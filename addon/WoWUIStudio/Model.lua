@@ -102,7 +102,7 @@ function M.index(project, legacyVersion)
                 end
                 seen[c.type] = true
                 assert(type(c.properties) == "table", "invalid properties")
-                if legacyVersion and i == 1 then
+                if (legacyVersion==1 or legacyVersion==2) and i == 1 then
                     c.properties = studio.Layout.migrate(c.properties)
                 end
                 local ok, err = spec.validate(M.copy(c.properties))

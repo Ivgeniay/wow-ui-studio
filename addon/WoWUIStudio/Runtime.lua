@@ -129,6 +129,7 @@ function R.SetProgress(componentId, value)
     if InCombatLockdown() then return nil, "Combat Lockdown" end
     local e = components[componentId]
     if not e or not e.instance.SetProgress then return nil, "expected loaded ProgressBar" end
+    if studio.Bindings and studio.Bindings.HasRange(componentId) then return nil,"bound ProgressBar" end
     return e.instance:SetProgress(value)
 end
 

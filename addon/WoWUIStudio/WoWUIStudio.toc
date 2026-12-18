@@ -22,6 +22,7 @@ Workspace.lua
 Insertion.lua
 Hierarchy.lua
 Inspector.lua
+Picker.lua
 Canvas.lua
 Commands.lua
 HunterButton.lua

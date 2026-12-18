@@ -1,6 +1,6 @@
 local E=WoWUIStudio.Editor
-local keys={"tree","info","bar"}
-local minimum={tree=244,info=326,bar=480}
+local keys={"tree","info","bar","tool"}
+local minimum={tree=244,info=326,bar=480,tool=326}
 local function viewport()
     return UIParent:GetWidth(),UIParent:GetHeight(),UIParent:GetEffectiveScale()
 end
@@ -23,11 +23,11 @@ local function layout(saved)
         local bar=key=="bar"
         if not plain(v) then v={} end
         local width=bar and 480 or clamp(number(v.width) and v.width or minimum[key],minimum[key],w)
-        local height=bar and 90 or clamp(number(v.height) and v.height or h-104,150,h)
+        local height=bar and 90 or clamp(number(v.height) and v.height or (key=="tool" and 580 or h-104),150,h)
         local scale=math.min(1,w/width,h/height)
-        local x=key=="tree" and 0 or bar and (w-width)/2 or w-width
+        local x=key=="tree" and 0 or (bar or key=="tool") and (w-width)/2 or w-width
         local y=bar and 0 or 96
-        t[key]={width=width,height=height,hidden=not bar and v.hidden==true,
+        t[key]={width=width,height=height,hidden=not bar and key~="tool" and v.hidden==true,
             x=clamp(number(v.x) and v.x or x,0,w-width*scale),
             y=clamp(number(v.y) and v.y or y,0,h-height*scale)}
     end
@@ -44,12 +44,9 @@ function E.raise(key)
     for _,name in ipairs(keys) do
         if name~=key then table.insert(others,E.windows[name]) end
     end
-    if others[1]:GetFrameLevel()>others[2]:GetFrameLevel() then
-        others[1],others[2]=others[2],others[1]
-    end
-    others[1]:SetFrameLevel(10)
-    others[2]:SetFrameLevel(30)
-    E.windows[key]:SetFrameLevel(50)
+    table.sort(others,function(a,b) return a:GetFrameLevel()<b:GetFrameLevel() end)
+    for i,f in ipairs(others) do f:SetFrameLevel(10+20*(i-1)) end
+    E.windows[key]:SetFrameLevel(70)
 end
 local function place(key)
     local f,v=E.windows[key],E.layout[key]
@@ -70,7 +67,7 @@ local function place(key)
         p.scroll:UpdateScrollChildRect()
         p.scroll:SetVerticalScroll(math.min(p.scroll:GetVerticalScroll(),p.scroll:GetVerticalScrollRange()))
     end
-    if v.hidden or E.peek and not (key=="tree" and E.peek.tree) then f:Hide() else f:Show() end
+    if key=="tool" and not E.tool or v.hidden or E.peek and not (key=="tree" and E.peek.tree) then f:Hide() else f:Show() end
 end
 function E.arrange()
     for _,key in ipairs(keys) do place(key) end
@@ -124,7 +121,7 @@ local function finish(_,key)
     E.workspaceUpdate()
     E.moving=nil
     save()
-    if not E.menu and not E.confirm then
+    if not E.tool and not E.menu and not E.confirm then
         E.resetting=true
         E.escape:Hide()
         E.resetting=false

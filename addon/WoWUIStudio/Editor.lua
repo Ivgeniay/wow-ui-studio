@@ -41,6 +41,7 @@ local function dispatch(f)
 end
 local function escape()
     if E.peek then return E.cancelPicking() end
+    if E.tool and not E.moving then return E.closeTool() end
     if E.moving then
         E.moving=nil
         E.layoutRestore()
@@ -119,6 +120,7 @@ function E.button(panel,x,width,title,run,selected)
     f:SetScript("OnMouseDown",raise)
     f:SetScript("OnMouseUp",nil)
     f:SetScript("OnClick",dispatch)
+    if f.icon then f.icon:Hide() end
     f.run,f.tip=run,title
     f.text:SetText(title)
     if selected then tint(f,.04,.39,.45)
@@ -150,6 +152,7 @@ local function reset(panel)
     end
     panel.y=5
 end
+E.resetPanel=reset
 local function side(root,key,title,width)
     local window=E.window(root,key,title)
     local f=CreateFrame("ScrollFrame",nil,window)
@@ -178,6 +181,7 @@ local function setup()
     E.windows={}
     E.tree=side(root,"tree","•  Иерархия  •",244)
     E.info=side(root,"info","•  Инспектор  •",326)
+    E.toolbox=side(root,"tool","• Текстуры и связи •",326)
     local bar=E.window(root,"bar","• WUIS •")
     bar.pools,bar.y={},3
     E.button(bar,104,111,"Иерархия",function() E.toggleWindow("tree") end)
@@ -207,6 +211,8 @@ function E.note(text)
 end
 
 function E.refresh(first)
+    if E.tool then E.closeTool() end
+    E.live={}
     E.blur()
     if E.moving then E.moving=nil E.layoutRestore() end
     E.stopTree()
@@ -258,7 +264,9 @@ function E.change(fn,selectResult,...)
         E.note("|cffffa080Ошибка • "..tostring(err).."|r")
         return
     end
-    E.menu,E.confirm,E.draft=nil,nil,nil
+    local draft
+    if E.tool and fn==P.SetBinding then draft=E.draft end
+    E.menu,E.confirm,E.draft=nil,nil,draft
     if selectResult then E.select(ok) else E.refresh() end
 end
 
@@ -273,6 +281,8 @@ function E.close(combat)
     E.open,E.drag,E.menu,E.confirm,E.draft,E.apply=nil,nil,nil,nil,nil,nil
     E.blur()
     E.stopTree()
+    E.tool=nil
+    reset(E.toolbox)
     E.root:UnregisterAllEvents()
     E.root:SetScript("OnEvent",nil)
     E.root:SetScript("OnUpdate",nil)
@@ -298,7 +308,7 @@ local function update(_,dt)
     E.elapsed=E.elapsed+dt
     if E.treeDrag then E.treePreview()
     elseif E.drag then E.preview()
-    elseif E.elapsed>=.12 then E.elapsed=0 E.canvas() end
+    elseif E.elapsed>=.12 then E.elapsed=0 E.canvas() E.liveUpdate() end
 end
 function E.toggle()
     if E.open then return E.close() end

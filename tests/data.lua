@@ -73,6 +73,9 @@ for _,id in ipairs({bar,other}) do assert(bind(id,"value","Unit.Health.Current",
 assert(bind(text,"text","Unit.Name",t))
 assert(bind(tint,"color","Aura.Present",a,B.Default("BooleanColor")))
 assert(bind(bar,"fillColor","Unit.Health.Percent",u,B.Default("NumberColor")))
+local invalid=P.Get()
+w.Model.index(invalid).components[bar].bindings.value.converter.type="BooleanText"
+assert(not P.Validate(invalid) and P.Validate(P.Get()))
 assert(R.LoadScene(scene))
 assert(G.Stats().subscriptions==6 and G.Stats().observations==5)
 local frame
@@ -112,6 +115,22 @@ mock.combat(false)
 target="Новая"
 event("PLAYER_TARGET_CHANGED") tick()
 assert(select(2,B.Status(text,"text"))==target)
+assert(not R.SetProgress(bar,10))
+local original,attempts=m.SetText,0
+function m:SetText(...)
+    if InCombatLockdown() then attempts=attempts+1 error("blocked mock") end
+    original(self,...)
+end
+mock.combat(true)
+for _,name in ipairs({"A","B"}) do
+    target=name
+    event("PLAYER_TARGET_CHANGED") tick()
+end
+assert(attempts==1 and B.Status(text,"text")=="Error")
+mock.combat(false)
+B.Restore()
+assert(select(2,B.Status(text,"text"))=="B")
+m.SetText=original
 assert(bind(bar,"min","Unit.Health.Maximum",u))
 assert(B.Status(bar,"value")=="Error" and select(2,B.Status(bar,"value"))==60)
 assert(P.SetBinding(bar,"min",nil))
@@ -148,7 +167,10 @@ local function cycle()
     assert(not frame.scripts.OnUpdate and not next(frame.events) and not G.Stats().ticker)
     assert(G.Stats().subscriptions==0 and G.Stats().observations==0)
     local cold=measure()
-    assert(R.LoadScene(scene))
+    local invalid=P.Get()
+w.Model.index(invalid).components[bar].bindings.value.converter.type="BooleanText"
+assert(not P.Validate(invalid) and P.Validate(P.Get()))
+assert(R.LoadScene(scene))
     return measure().." unloaded "..cold
 end
 local warm=cycle()

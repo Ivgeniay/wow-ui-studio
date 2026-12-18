@@ -151,7 +151,7 @@ end
 local ids={}
 for _,key in ipairs({"Texture","Text","Button","SecureAction","ProgressBar","Cooldown","KeyBinding"}) do
     ids[key]=add(key)
-    if key=="Texture" then info("path  >") box(3,"3044")
+    if key=="Texture" then box(2,"3044") info("Spell ID →")
     elseif key=="Text" then E.info.pools.Multi[1]:SetText("Тест\nСтрока")
     elseif key=="Button" then info("[x] ЛКМ")
     elseif key=="SecureAction" then info("none  >") box(2,"3044")
@@ -633,6 +633,97 @@ mock.game().F7="MAP"
 assert(E.close() and not mock.overrides().F7 and mock.game().F7=="MAP")
 mock.game().F7=nil
 assert(E.toggle())
+local function tools()
+    function GetNumSpellTabs() return 1 end
+    function GetSpellTabInfo() return "tab",nil,16,1 end
+    function GetNumMacroIcons() return 1000 end
+    function GetMacroIconInfo(i) return "INV_"..i end
+    function GetSpellCooldown(slot,kind)
+        if kind then assert(slot==17) end
+        return 10,10,1
+    end
+    local p=E.toolbox
+    local function tool(title) click(p,title) end
+    local function cell(id)
+        for _,f in ipairs(p.pools.Button) do
+            if f.shown and f.tip:find(id,1,true) then f.run() return end
+        end
+        error(id)
+    end
+    E.select(root)
+    info("+ ProgressBar")
+    info("+ Связь • value")
+    tool("Все  >")
+    tool("Юнит")
+    tool("Unit.Health.Current")
+    tool("player  >")
+    tool("target")
+    tool("Применить связь")
+    assert(E.idx.components[ids.ProgressBar].bindings.value.params.unit=="target")
+    assert(P.SetBinding(ids.ProgressBar,"value",nil))
+    E.cancel()
+    info("+ Text")
+    local rev=P.Revision()
+    info("+ Связь • text")
+    tool("Spell.Cooldown.Remaining")
+    local id=p.pools.EditBox[2]
+    focus(id,"x",0,1)
+    shift=true E.updatePicking()
+    assert(E.peek and not E.windows.tool.shown)
+    mouse(pad(),"Down")
+    shift=false E.updatePicking()
+    assert(E.windows.tool.shown and id.Text=="3044" and id.start==4)
+    tool("Применить связь")
+    assert(P.Revision()==rev+1 and not E.tool and w.GameData.Stats().ticker)
+    assert(w.Command("bindings "..root):find("Active"))
+    local draft=E.info.pools.Multi[1]
+    focus(draft,"draft",2,4)
+    E.root.scripts.OnUpdate(nil,.2)
+    assert(draft.focus and draft.start==2 and draft.finish==4 and draft.Text=="draft")
+    for _,f in ipairs(E.info.pools.Button) do
+        if f.shown and f.tip:find("Связь • text • Active",1,true) then f.run() break end
+    end
+    tool("Снять связь")
+    assert(not w.GameData.Stats().ticker)
+    info("+ Texture")
+    local before=P.Revision()
+    info("Выбрать текстуру")
+    cell("spell:3044")
+    tool("Отмена")
+    assert(P.Revision()==before and not E.windows.tool.shown)
+    local function cycle()
+        info("Выбрать текстуру")
+        tool("Заклинания  >")
+        tool("Иконки игры")
+        tool(">")
+        p.pools.EditBox[1]:SetText("inv_97")
+        tool("Поиск")
+        cell("icon:inv_97")
+        tool("Отмена")
+        info("- Texture")
+        info("+ Texture")
+    end
+    cycle()
+    local total,runtime,scripts=resources()
+    for i=1,10 do cycle() end
+    local n,r,s=resources()
+    print("Picker warm and after 10",total,runtime,scripts,n,r,s)
+    assert(total==n and runtime==r and scripts==s and P.Revision()==before)
+    info("Выбрать текстуру")
+    mouse(E.windows.tool.grip,"Down")
+    x=x+15 E.workspaceUpdate()
+    mouse(E.windows.tool.grip,"Up")
+    assert(E.layout.tool.x==WoWUIStudioDB.editorWorkspace.tool.x)
+    tool("Заклинания  >")
+    tool("Аддон • тест")
+    cell("Probe")
+    tool("Применить текстуру")
+    assert(E.idx.components[ids.Texture].properties.assetId=="addon:probe")
+    info("Выбрать текстуру")
+    assert(w.Command("resetui") and not E.tool and not E.windows.tool.shown)
+end
+tools()
+
 for _,key in ipairs({"KeyBinding","SecureAction","Button","Text","Texture","ProgressBar","Cooldown"}) do
     assert(P.RemoveComponent(ids[key]))
 end

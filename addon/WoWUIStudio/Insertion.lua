@@ -20,6 +20,7 @@ local function stop(restore)
     E.resetting=true
     E.escape:Hide()
     E.resetting=false
+    if E.tool then E.escape:Show() end
     trace("конец выбора")
     if GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus() and GetCurrentKeyBoardFocus()~=f.box then
         E.focus=nil

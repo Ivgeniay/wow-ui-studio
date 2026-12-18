@@ -5,9 +5,10 @@ local copy=WoWUIStudio.Model.copy
 local units={type="enum",choices={"player","target","pet"},required=true}
 local spell={type="number",integer=true,min=1,max=2147483647,required=true}
 local function finite(n) return type(n)=="number" and n>-math.huge and n<math.huge end
+local categories={Unit="Юнит",Player="Игрок",Target="Цель",Spell="Заклинание",Aura="Эффект"}
 local function define(key,label,kind,params,events,read,period)
     local category=key:match("^%w+")
-    local d={key=key,label=label,type=kind,category=category,params=params,events={},period=period,
+    local d={key=key,label=label,type=kind,category=category,categoryLabel=categories[category],params=params,events={},period=period,
         description=label.." • "..kind.." • "..key}
     for event in ("PLAYER_ENTERING_WORLD "..events):gmatch("%S+") do d.events[event]=true end
     defs[key]={metadata=d,read=read}
@@ -39,13 +40,16 @@ function G.Normalize(key,params)
     return key.."|"..table.concat(parts,"&")
 end
 
-local function exists(u) return not not UnitExists(u) end
+local function boolean(flag)
+    return flag==true or flag==1
+end
+local function exists(u) return boolean(UnitExists(u)) end
 define("Unit.Exists","Существует","boolean",{unit=units},"",function(p) return exists(p.unit) end)
 define("Unit.Name","Имя","string",{unit=units},"UNIT_NAME_UPDATE",function(p) return UnitName(p.unit) end)
 define("Player.InCombat","В бою","boolean",{},"PLAYER_REGEN_ENABLED PLAYER_REGEN_DISABLED",
-    function() return not not UnitAffectingCombat("player") end)
+    function() return boolean(UnitAffectingCombat("player")) end)
 define("Target.IsHostile","Враждебная цель","boolean",{},"UNIT_FACTION",function()
-    if exists("target") then return not not UnitIsEnemy("player","target") end
+    if exists("target") then return boolean(UnitIsEnemy("player","target")) end
 end)
 
 local powers="UNIT_DISPLAYPOWER"
@@ -129,6 +133,7 @@ end
 local function read(key,p,batch)
     updates=updates+1
     local ok,v,timed=pcall(sample,key,p,batch)
+    if ok and v=="" then v=nil end
     if ok and v==nil then return nil,"Unavailable" end
     if not ok or type(v)~=defs[key].metadata.type or type(v)=="number" and not finite(v) then
         errors=errors+1
@@ -142,7 +147,7 @@ function G.Read(key,p)
     return v,s
 end
 
-local frame,elapsed,ticking=nil,0,false
+local frame,elapsed,ticking,dirty=nil,0,false,false
 local function notify(token,o)
     notifications=notifications+1
     if not pcall(token.callback,o.value,o.state) then errors=errors+1 end
@@ -150,6 +155,8 @@ end
 local function update(self,dt)
     elapsed=elapsed+dt
     local tick=elapsed>=.125
+    if not tick and not dirty then return end
+    dirty=false
     if tick then elapsed=0 end
     local batch,pending,finish={},{},{}
     ticking=false
@@ -179,7 +186,7 @@ local function invalidate(self,event,unit)
     for _,o in pairs(observations) do
         if o.events[event] and (not unit or not event:match("^UNIT_") or event=="UNIT_PET"
             or unit==o.params.unit or o.key=="Target.IsHostile") then
-            o.dirty=true
+            o.dirty,dirty=true,true
             self:SetScript("OnUpdate",update)
         end
     end
@@ -192,6 +199,7 @@ local function sync()
         if o.timed then ticking=true end
         if o.dirty then run=true end
     end
+    dirty=run
     frame:UnregisterAllEvents()
     for e in pairs(events) do if not pcall(frame.RegisterEvent,frame,e) then errors=errors+1 end end
     frame:SetScript("OnEvent",next(events) and invalidate or nil)
@@ -200,7 +208,10 @@ end
 function G.Subscribe(key,p,callback,finish)
     local id,err=G.Normalize(key,p)
     if not id or type(callback)~="function" then return nil,err or "callback" end
-    if not frame then frame=CreateFrame("Frame") end
+    if not frame then
+        if InCombatLockdown() then return nil,"Combat Lockdown" end
+        frame=CreateFrame("Frame")
+    end
     local o=observations[id]
     if not o then
         o={key=key,params=copy(p),listeners={},events=copy(defs[key].metadata.events)}

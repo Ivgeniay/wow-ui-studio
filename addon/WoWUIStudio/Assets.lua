@@ -63,7 +63,11 @@ function A.Paint(v,p)
     local ok,result
     if path==true then ok,result=pcall(v.SetTexture,v,1,1,1,1)
     elseif path then ok,result=pcall(v.SetTexture,v,path) end
-    if not ok or result==false or v.GetTexture and path~=true and not v:GetTexture() then
+    if ok and v.GetTexture and path~=true then
+        local readable,actual=pcall(v.GetTexture,v)
+        if readable and (not actual or actual=="") then ok=false end
+    end
+    if not ok or result==false then
         v:SetTexture([[Interface\Icons\INV_Misc_QuestionMark]])
         return "Текстура недоступна"
     end

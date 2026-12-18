@@ -3,7 +3,7 @@ local E,P,R=w.Editor,w.Project,w.Runtime
 local button,line=E.button,E.line
 local order={
     Transform="anchoredPositionX anchoredPositionY sizeDeltaX sizeDeltaY scaleX scaleY pivotX pivotY anchorMinX anchorMinY anchorMaxX anchorMaxY",
-    Texture="sourceType path spellId layer color",
+    Texture="spellId layer color",
     Text="text font horizontal vertical color",
     SecureAction="left right shiftLeft", Button="left right",
     Cooldown="spellId", KeyBinding="key mouseButton",
@@ -52,6 +52,9 @@ local function form(p,c)
         end,true)
         p.y=p.y+28
     end
+    if c.type=="Texture" then
+        E.assetPreview(p,draft,function() collect() E.openTool(c) end)
+    end
     for key in order[c.type]:gmatch("%w+") do
         local f,v=fields[key],draft[key]
         if c.type=="Transform" then
@@ -61,6 +64,15 @@ local function form(p,c)
             button(p,5,121,title)
             input(draft,key,129,192,false,true)
             p.y=p.y+28
+        elseif c.type=="Texture" and key=="spellId" then
+            button(p,5,121,"Spell ID →",function()
+                collect()
+                draft.sourceType="spell"
+                E.refresh()
+            end)
+            input(draft,key,129,192,false,true)
+            p.y=p.y+28
+            if draft.sourceType=="spell" then preview(p,key,v) end
         elseif f.enum then
             choice(f.label,v,f.enum,function(option) draft[key]=option end)
         elseif f.type=="boolean" then
@@ -100,6 +112,9 @@ local function form(p,c)
             input(draft,key,129,192,false,f.type=="number")
             p.y=p.y+28
             if key=="spellId" then preview(p,key,v) end
+        end
+        if f.bind then
+            E.bindingRow(p,c,key,function() collect() E.openTool(c,key) end)
         end
     end
     if c.type=="Transform" then
