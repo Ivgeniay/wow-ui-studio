@@ -45,11 +45,15 @@ local function populate(scene, order, active)
         local owner = objects[obj.id] or {id=obj.id, sceneId=scene.id}
         objects[obj.id], scene.objects[obj.id] = owner, owner
         owner.active = active[obj.id]
+        local secure = false
+        for _, c in ipairs(obj.components) do
+            if c.type == "SecureAction" then secure = true end
+        end
         for _, c in ipairs(obj.components) do
             local e = components[c.id]
             if not e then
                 local spec = assert(studio.Components.GetType(c.type))
-                local ctx = {owner=owner, parent=parent, sceneId=scene.id}
+                local ctx = {secure=secure, owner=owner, parent=parent, sceneId=scene.id}
                 local instance = spec.create(ctx, studio.Model.copy(c))
                 assert(type(instance) == "table", "invalid instance " .. c.type)
                 e = {id=c.id, sceneId=scene.id, instance=instance, active=false}
@@ -75,10 +79,20 @@ function studio.ApplyScene(id, order, changed)
         rebuild[obj.id] = changed == obj.id or changed == obj.components[1].id or rebuild[obj.parentId]
         keep[obj.id] = not rebuild[obj.id]
         active[obj.id] = obj.enabled and (not obj.parentId or active[obj.parentId])
+        local secure
         for _, c in ipairs(obj.components) do
+            if c.type == "SecureAction" then secure = c end
             keep[c.id] = keep[obj.id] and changed ~= c.id
             active[c.id] = c.enabled and active[obj.id]
+            if c.type == "KeyBinding" then
+                active[c.id] = active[c.id] and active[secure.id]
+                keep[c.id] = keep[c.id] and keep[secure.id]
+            end
         end
+    end
+    if order then
+        local ok, err = studio.CheckBindings(order, active)
+        if not ok then return nil, err end
     end
     if old then
         local err = retire(old, keep, active)
@@ -99,4 +113,19 @@ function studio.ApplyScene(id, order, changed)
     end
     loaded[id] = scene
     return true
+end
+
+function R.SubscribeClick(componentId, callback)
+    local e = components[componentId]
+    if not e or not e.instance.Subscribe or type(callback) ~= "function" then
+        return nil, "expected loaded Button and function"
+    end
+    return e.instance:Subscribe(callback)
+end
+
+function R.SetProgress(componentId, value)
+    if InCombatLockdown() then return nil, "Combat Lockdown" end
+    local e = components[componentId]
+    if not e or not e.instance.SetProgress then return nil, "expected loaded ProgressBar" end
+    return e.instance:SetProgress(value)
 end

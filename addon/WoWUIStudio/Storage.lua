@@ -3,7 +3,6 @@ local M, R, apply = studio.Model, studio.Runtime, studio.ApplyScene
 local P, S = {}, {}
 studio.Project, studio.Storage, studio.ApplyScene = P, S, nil
 local project, database, busy, lastError, persisted
-local serial = 0
 
 local function fail(err)
     lastError = tostring(err)
@@ -53,7 +52,7 @@ end
 function S.Load()
     return guarded(function()
         if project then return true end
-        if not studio.Components.GetType("Transform") then assert(studio.RegisterTransform()) end
+        studio.RegisterBuiltins()
         local db = WoWUIStudioDB
         if db == nil then
             db = studio.ButtonSettings()
@@ -70,6 +69,15 @@ function S.Load()
                 scenes={{id="scene-main", name="Main", enabled=true, objects={}}}}
         end
         data = M.copy(data)
+        if type(data) == "table" and data.schemaVersion == 1 then
+            local old = M.index(data, true)
+            local nextId = 1
+            for id in pairs(old.ids) do
+                local n = tonumber(id:match("^ui%-(%d+)$"))
+                if n then nextId = math.max(nextId, n + 1) end
+            end
+            data.schemaVersion, data.nextId = 2, nextId
+        end
         local index = M.index(data)
         database, WoWUIStudioDB = db, db
         save(data)
@@ -97,12 +105,10 @@ function S.Save()
     end)
 end
 
-local function newId(index, prefix)
-    local id
-    repeat
-        serial = serial + 1
-        id = prefix .. "-" .. serial
-    until not index.ids[id]
+local function newId(index)
+    local data = index.project
+    local id = "ui-" .. data.nextId
+    data.nextId = data.nextId + 1
     return id
 end
 
@@ -129,10 +135,10 @@ local function edit(change)
     end)
 end
 
-function P.CreateScene(name)
+function P.CreateScene(name, marker)
     return edit(function(data, idx)
-        local id = newId(idx, "scene")
-        table.insert(data.scenes, {id=id, name=name, enabled=false, objects={}})
+        local id = newId(idx)
+        table.insert(data.scenes, {id=id, name=name, marker=marker, enabled=false, objects={}})
         return id, id
     end)
 end
@@ -155,8 +161,8 @@ function R.UnloadScene(id) return setLoaded(id, false) end
 function P.CreateObject(sceneId, name, parentId, props)
     return edit(function(_, idx)
         local scene = assert(idx.scenes[sceneId], "unknown scene")
-        local id = newId(idx, "object")
-        local transform = M.component(newId(idx, "component"), "Transform", props)
+        local id = newId(idx)
+        local transform = M.component(newId(idx), "Transform", props)
         table.insert(scene.objects, {id=id, name=name, parentId=parentId,
             enabled=true, components={transform}})
         return sceneId, id
@@ -195,9 +201,9 @@ end
 function P.AddComponent(id, key, props)
     return edit(function(_, idx)
         local obj = assert(idx.objects[id], "unknown object")
-        local cid = newId(idx, "component")
+        local cid = newId(idx)
         table.insert(obj.components, M.component(cid, key, props))
-        return idx.owner[id].id, cid
+        return idx.owner[id].id, cid, key == "SecureAction" and id or nil
     end)
 end
 
@@ -210,7 +216,10 @@ local function componentEdit(id, update)
     end)
 end
 function P.RemoveComponent(id)
-    return componentEdit(id, function(_, owner) remove(owner.components, id) end)
+    return componentEdit(id, function(c, owner)
+        remove(owner.components, id)
+        if c.type == "SecureAction" then return owner.id end
+    end)
 end
 function P.SetComponentEnabled(id, enabled)
     return componentEdit(id, function(c) c.enabled = enabled end)

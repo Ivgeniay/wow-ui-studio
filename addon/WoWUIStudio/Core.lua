@@ -29,6 +29,7 @@ events:SetScript("OnEvent", function(self, event, unit)
     if not studio.ready then
         if InCombatLockdown() then return end
         local ok, err = studio.Storage.Load()
+        studio.RestoreDemo()
         studio.CreateButton()
         studio.ready = true
         self:UnregisterEvent("PLAYER_LOGIN")

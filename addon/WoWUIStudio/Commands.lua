@@ -29,6 +29,8 @@ end
 
 function studio.Command(message)
     local data, err = P.Get()
+    if message:match("^%s*components%s*$") then return table.concat(studio.Components.List(),", ") .. " | " .. status(data) end
+    if message:match("^%s*demo%s") then return studio.DemoCommand(message) end
     if message:match("^%s*core%s*$") then return status(data) end
     if not data then return nil, err end
     local action = message:match("^%s*smoke%s+(%w+)%s*$")

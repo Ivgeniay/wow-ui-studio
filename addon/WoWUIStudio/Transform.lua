@@ -1,4 +1,5 @@
-local pool = {}
+local pool, total = {}, 0
+function WoWUIStudio.Runtime.Carriers() return total - #pool, #pool end
 local anchors = {CENTER=true, TOP=true, BOTTOM=true, LEFT=true, RIGHT=true,
     TOPLEFT=true, TOPRIGHT=true, BOTTOMLEFT=true, BOTTOMRIGHT=true}
 
@@ -12,7 +13,7 @@ local function validate(p)
         if not fields[k] then return nil, "unknown Transform field " .. k end
     end
     for k, v in pairs(fields) do
-        if type(p[k]) ~= type(v) then return nil, "invalid Transform " .. k end
+        if type(p[k]) ~= type(v) or (type(v) == "number" and not (p[k] > -math.huge and p[k] < math.huge)) then return nil, "invalid Transform " .. k end
     end
     return anchors[p.anchor] and anchors[p.relativeAnchor] and
         p.width > 0 and p.height > 0 and p.scale > 0, "invalid Transform geometry"
@@ -23,7 +24,11 @@ local function create(ctx, def)
     function instance:OnInit()
         local p = def.properties
         local parent = ctx.parent and ctx.parent.frame or UIParent
-        local f = table.remove(pool) or CreateFrame("Frame", nil, UIParent)
+        local f = table.remove(pool)
+        if not f then
+            f = CreateFrame("Frame", nil, UIParent)
+            total = total + 1
+        end
         self.frame, ctx.owner.frame = f, f
         f:Hide()
         f:SetParent(parent)
@@ -49,5 +54,5 @@ end
 -- Register during safe bootstrap before project validation.
 WoWUIStudio.RegisterTransform = function()
     return WoWUIStudio.Components.Register("Transform", {
-        defaults=defaults, validate=validate, create=create})
+        singleton=true, fields=WoWUIStudio.TransformFields, defaults=defaults, validate=validate, create=create})
 end

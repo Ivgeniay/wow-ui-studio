@@ -23,10 +23,17 @@ function M.copy(value, seen)
     return result
 end
 
+function C.List()
+    local keys = {}
+    for key in pairs(types) do table.insert(keys, key) end
+    table.sort(keys)
+    return keys
+end
+
 function C.GetType(key)
     local t = types[key]
     if not t then return nil, "unknown component " .. tostring(key) end
-    return {defaults=t.defaults, validate=t.validate, create=t.create}
+    return {defaults=t.defaults, validate=t.validate, create=t.create, singleton=t.singleton, fields=M.copy(t.fields)}
 end
 
 function C.Register(key, spec)
@@ -35,7 +42,10 @@ function C.Register(key, spec)
        type(spec.defaults) ~= "function" or type(spec.validate) ~= "function" or
        type(spec.create) ~= "function" then return nil, "invalid component contract" end
     if types[key] then return nil, "duplicate type " .. key end
-    types[key] = {defaults=spec.defaults, validate=spec.validate, create=spec.create}
+    local ok, fields = pcall(M.copy, spec.fields or {})
+    if not ok or type(fields) ~= "table" then return nil, "invalid field metadata" end
+    types[key] = {defaults=spec.defaults, validate=spec.validate, create=spec.create,
+        singleton=spec.singleton == true, fields=fields}
     return true
 end
 
@@ -50,12 +60,18 @@ local function array(list)
     return ipairs(list)
 end
 
-function M.index(project)
-    assert(type(project) == "table" and project.schemaVersion == 1, "unsupported project schema")
-    local index = {ids={}, scenes={}, objects={}, components={}, owner={}, order={}}
+function M.index(project, migrating)
+    assert(type(project) == "table" and project.schemaVersion == (migrating and 1 or 2), "unsupported project schema")
+    if not migrating then
+        local n = project.nextId
+        assert(type(n) == "number" and n % 1 == 0 and n >= 1 and n <= 1e12, "invalid nextId")
+    end
+    local index = {project=project, ids={}, scenes={}, objects={}, components={}, owner={}, order={}}
     local function record(item, group)
         assert(type(item) == "table" and type(item.id) == "string" and item.id ~= "", "invalid ID")
         assert(not index.ids[item.id], "duplicate ID " .. item.id)
+        local n = tonumber(item.id:match("^ui%-(%d+)$"))
+        if n and not migrating then assert(n < project.nextId, "stale nextId") end
         index.ids[item.id] = true
         if group then
             assert(type(item.enabled) == "boolean", "invalid enabled")
@@ -66,17 +82,24 @@ function M.index(project)
     record(project)
     for _, scene in array(project.scenes) do
         record(scene, index.scenes)
+        assert(scene.marker == nil or type(scene.marker) == "string", "invalid marker")
         local order, visiting, done = {}, {}, {}
         index.order[scene.id] = order
         for _, obj in array(scene.objects) do
             record(obj, index.objects)
             index.owner[obj.id] = scene
+            local seen = {}
             for i, c in array(obj.components) do
                 record(c, index.components)
                 index.owner[c.id] = obj
                 assert((i == 1) == (c.type == "Transform"), "exactly one Transform required first")
                 assert(i ~= 1 or c.enabled, "Transform must be enabled")
                 local spec = assert(C.GetType(c.type))
+                if spec.singleton then assert(not seen[c.type], "duplicate " .. c.type) end
+                if c.type == "KeyBinding" then
+                    assert(seen.SecureAction, "KeyBinding requires preceding SecureAction")
+                end
+                seen[c.type] = true
                 assert(type(c.properties) == "table", "invalid properties")
                 local ok, err = spec.validate(M.copy(c.properties))
                 assert(ok, err or ("invalid properties for " .. c.type))

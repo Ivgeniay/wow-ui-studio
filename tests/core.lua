@@ -29,7 +29,7 @@ local P, R, S, C, command
 local function boot()
     WoWUIStudio = {}
     frames = {}
-    for _, name in ipairs({"Model","Transform","Runtime","Storage","Commands"}) do
+    for _, name in ipairs({"Model","Runtime","Transform","Builtins","Visuals","Input","Storage","Demo","Commands"}) do
         dofile("addon/WoWUIStudio/" .. name .. ".lua")
     end
     local w = WoWUIStudio
@@ -42,6 +42,7 @@ end
 WoWUIStudioDB = {schemaVersion=1, x=89, y=-22, size=47}
 assert(boot())
 local db = WoWUIStudioDB
+assert(db.schemaVersion == 1 and db.project.schemaVersion == 2 and db.project.nextId == 1)
 assert(db.x == 89 and db.y == -22 and db.size == 47 and #frames == 0)
 assert(R.IsSceneLoaded("scene-main") and #P.Get().scenes == 1)
 assert(command("smoke create"))
@@ -191,7 +192,7 @@ assert(P.RemoveObject(root) and not R.GetObject(child) and #P.Get().scenes[2].ob
 assert(P.RemoveScene(scene) and R.IsSceneLoaded(main))
 
 local valid = P.Get()
-for _, corrupt in ipairs({{schemaVersion=2}, {schemaVersion=1}, false}) do
+for _, corrupt in ipairs({{schemaVersion=3}, {schemaVersion=2}, {schemaVersion=1}, false}) do
     db.project = corrupt
     reject(boot())
     assert(db.project == corrupt and not P.Get() and #frames == 0)
