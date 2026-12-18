@@ -2,7 +2,7 @@ local w=WoWUIStudio
 local E,P,R=w.Editor,w.Project,w.Runtime
 local button,line=E.button,E.line
 local order={
-    Transform="x y width height scale anchor relativeAnchor",
+    Transform="anchoredPositionX anchoredPositionY sizeDeltaX sizeDeltaY scaleX scaleY pivotX pivotY anchorMinX anchorMinY anchorMaxX anchorMaxY",
     Texture="sourceType path spellId layer color",
     Text="text font horizontal vertical color",
     SecureAction="left right shiftLeft", Button="left right",
@@ -54,7 +54,14 @@ local function form(p,c)
     end
     for key in order[c.type]:gmatch("%w+") do
         local f,v=fields[key],draft[key]
-        if f.enum then
+        if c.type=="Transform" then
+            local title=f.label
+            if key=="sizeDeltaX" and draft.anchorMinX==draft.anchorMaxX then title="Width" end
+            if key=="sizeDeltaY" and draft.anchorMinY==draft.anchorMaxY then title="Height" end
+            button(p,5,121,title)
+            input(draft,key,129,192,false,true)
+            p.y=p.y+28
+        elseif f.enum then
             choice(f.label,v,f.enum,function(option) draft[key]=option end)
         elseif f.type=="boolean" then
             line(p,(v and "[x] " or "[ ] ")..f.label,function()
@@ -93,6 +100,45 @@ local function form(p,c)
             input(draft,key,129,192,false,f.type=="number")
             p.y=p.y+28
             if key=="spellId" then preview(p,key,v) end
+        end
+    end
+    if c.type=="Transform" then
+        local g=R.Geometry(E.id)
+        if g then
+            local size=button(p,5,316,"")
+            p.y=p.y+28
+            E.showSize=function(rect)
+                size.tip=rect and ("Применено • %.3f × %.3f"):format(rect.logicalX,rect.logicalY)
+                    or "Без предпросмотра"
+                size.text:SetText(size.tip)
+            end
+            E.showSize(g.rect)
+            local function preset(title,x,y,column)
+                button(p,5+106*column,104,title,function()
+                    collect()
+                    local ok,err=w.Layout.validate(draft)
+                    if not ok then return E.note(err) end
+                    local current=R.Geometry(E.id)
+                    if not current then return E.note("Нет геометрии") end
+                    local solved,result=pcall(w.Layout.preset,current.base,draft,x,y)
+                    if not solved then return E.note(result) end
+                    E.draft=result
+                    E.refresh()
+                    E.escape:Show()
+                end)
+            end
+            for i,name in ipairs({"TOPLEFT","TOP","TOPRIGHT","LEFT","CENTER","RIGHT",
+                                  "BOTTOMLEFT","BOTTOM","BOTTOMRIGHT"}) do
+                local point=w.Layout.points[name]
+                preset(name,point[1],point[2],(i-1)%3)
+                if i%3==0 then p.y=p.y+28 end
+            end
+            preset("Stretch X",nil,.5,0)
+            preset("Stretch Y",.5,nil,1)
+            preset("Stretch XY",nil,nil,2)
+            p.y=p.y+28
+        else
+            line(p,"Без предпросмотра • сцена выгружена")
         end
     end
     local errorRow=button(p,5,316,"")

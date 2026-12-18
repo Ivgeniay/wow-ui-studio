@@ -29,6 +29,17 @@ end
 
 function studio.Command(message)
     if message:match("^%s*resetui%s*$") then return studio.Editor.resetUI() end
+    local objectId=message:match("^%s*layout%s+(%S+)%s*$")
+    if objectId then
+        local g=R.Geometry(objectId)
+        if not g then return "Нет загруженного объекта "..objectId end
+        local r,u=g.rect,g.uiScale
+        local actual=g.actual
+        return ("%s logical %.3fx%.3f scale %.4f/%.4f native %.4f UI %.4f rect %.2f %.2f %.2f %.2f actual %s"):format(
+            objectId,r.logicalX,r.logicalY,r.worldScaleX,r.worldScaleY,r.native,u,
+            r.startX,r.startY,r.extentX,r.extentY,actual and ("%.2f %.2f %.2f %.2f"):format(
+            actual.x,actual.y,actual.width,actual.height) or "?")
+    end
     local debug=message:match("^%s*pick%s+debug%s+(%a+)%s*$")
     if debug=="on" or debug=="off" then
         studio.Editor.debugPick=debug=="on"
@@ -66,6 +77,6 @@ function studio.Command(message)
     end
     local c = o.components[1]
     local instance = R.GetComponent(c.id)
-    return id .. " " .. o.id .. " " .. c.id .. " x=" .. c.properties.x ..
+    return id .. " " .. o.id .. " " .. c.id .. " x=" .. c.properties.anchoredPositionX ..
         " enabled=" .. tostring(scene.enabled) .. " active=" .. tostring(instance and instance.active or false)
 end

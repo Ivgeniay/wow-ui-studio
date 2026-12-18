@@ -103,7 +103,7 @@ function studio.ApplyScene(id, order, changed)
         end
     end
     if not order then return true end
-    local scene = {id=id, list={}, objects={}}
+    local scene = {id=id, list={}, objects={}, order=order}
     local ok, err = pcall(populate, scene, order, active)
     if not ok then
         -- Retained entries beyond the failed factory still belong to the old list.
@@ -130,14 +130,51 @@ function R.SetProgress(componentId, value)
     return e.instance:SetProgress(value)
 end
 
--- Coordinates in physical pixels, independent of any overlay's parent.
+-- Only root dimensions depend on the viewport. Keep carriers and input alive.
+local function resizeScene(scene,view)
+    local dirty = {}
+    for _,obj in ipairs(scene.order) do
+        local owner = scene.objects[obj.id]
+        local base = owner.base
+        if dirty[obj.parentId] or (not obj.parentId and
+            (base.logicalX~=view.logicalX or base.logicalY~=view.logicalY)) then
+            components[obj.components[1].id].instance:Relayout()
+            dirty[obj.id] = true
+        end
+    end
+end
+
+function R.Relayout()
+    -- Regeneration always samples the latest viewport. No pending user edits.
+    if InCombatLockdown() then return nil,"Combat Lockdown" end
+    if not next(loaded) then return true end
+    local valid,view = pcall(studio.Viewport)
+    if not valid then return studio.CoreError(view) end
+    local failure
+    for id,scene in pairs(loaded) do
+        local ok,err = pcall(resizeScene,scene,view)
+        if not ok then
+            retire(scene,{}, {})
+            loaded[id] = nil
+            failure = id..": "..tostring(err)
+        end
+    end
+    if failure then return studio.CoreError(failure) end
+    return true
+end
+
 function R.Geometry(id)
     local obj = objects[id]
     local f = obj and obj.frame
-    if not f then return end
-    local x,y,w,h = f:GetLeft(),f:GetBottom(),f:GetWidth(),f:GetHeight()
-    if not x or not y or not w or not h then return end
-    local s = f:GetEffectiveScale()
-    return {x=x*s,y=y*s,width=w*s,height=h*s,scale=s,
-        level=(obj.surface or f):GetFrameLevel(),active=obj.active}
+    if not f or not obj.rect then return end
+    local r,u = obj.rect,UIParent:GetEffectiveScale()
+    local surface = obj.surface or f
+    local s = surface:GetEffectiveScale()
+    local x,y,w,h = surface:GetLeft(),surface:GetBottom(),surface:GetWidth(),surface:GetHeight()
+    local actual
+    if x and y and w and h then actual={x=x*s/u,y=y*s/u,width=w*s/u,height=h*s/u} end
+    return {x=r.startX*u,y=r.startY*u,width=r.extentX*u,height=r.extentY*u,scale=s,
+        effectiveScaleX=r.worldScaleX*u,effectiveScaleY=r.worldScaleY*u,uiScale=u,
+        rect=studio.Model.copy(r),base=studio.Model.copy(obj.base),actual=actual,
+        level=surface:GetFrameLevel(),active=obj.active}
 end

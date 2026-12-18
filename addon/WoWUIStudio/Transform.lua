@@ -1,28 +1,27 @@
 local pool, total = {}, 0
 function WoWUIStudio.Runtime.Carriers() return total - #pool, #pool end
-local anchors = {CENTER=true, TOP=true, BOTTOM=true, LEFT=true, RIGHT=true,
-    TOPLEFT=true, TOPRIGHT=true, BOTTOMLEFT=true, BOTTOMRIGHT=true}
-
-local function defaults()
-    return {x=0, y=0, width=64, height=64, anchor="CENTER", relativeAnchor="CENTER", scale=1}
+local L = WoWUIStudio.Layout
+function WoWUIStudio.Viewport()
+    return L.viewport(UIParent:GetWidth(),UIParent:GetHeight())
 end
 
-local function validate(p)
-    local fields = defaults()
-    for k in pairs(p) do
-        if not fields[k] then return nil, "unknown Transform field " .. k end
-    end
-    for k, v in pairs(fields) do
-        if type(p[k]) ~= type(v) or (type(v) == "number" and not (p[k] > -math.huge and p[k] < math.huge)) then return nil, "invalid Transform " .. k end
-    end
-    return anchors[p.anchor] and anchors[p.relativeAnchor] and
-        p.width > 0 and p.height > 0 and p.scale > 0, "invalid Transform geometry"
+local function place(ctx,p)
+    local parent = ctx.parent
+    local base = parent and parent.rect or WoWUIStudio.Viewport()
+    local r = L.solve(base,p)
+    local f = ctx.owner.frame
+    f:ClearAllPoints()
+    f:SetScale(r.native/base.native)
+    f:SetWidth(r.extentX/r.native)
+    f:SetHeight(r.extentY/r.native)
+    f:SetPoint("BOTTOMLEFT",parent and parent.frame or UIParent,"BOTTOMLEFT",
+        (r.startX-base.startX)/r.native,(r.startY-base.startY)/r.native)
+    ctx.owner.rect,ctx.owner.base = r,base
 end
 
 local function create(ctx, def)
     local instance = {}
     function instance:OnInit()
-        local p = def.properties
         local parent = ctx.parent and ctx.parent.frame or UIParent
         local f = table.remove(pool)
         if not f then
@@ -32,11 +31,9 @@ local function create(ctx, def)
         self.frame, ctx.owner.frame = f, f
         f:Hide()
         f:SetParent(parent)
-        f:SetScale(p.scale)
-        f:SetWidth(p.width)
-        f:SetHeight(p.height)
-        f:SetPoint(p.anchor, parent, p.relativeAnchor, p.x, p.y)
+        self:Relayout()
     end
+    function instance:Relayout() place(ctx,def.properties) end
     function instance:OnEnable() self.frame:Show() end
     function instance:OnDisable() self.frame:Hide() end
     function instance:OnDestroy()
@@ -54,5 +51,5 @@ end
 -- Register during safe bootstrap before project validation.
 WoWUIStudio.RegisterTransform = function()
     return WoWUIStudio.Components.Register("Transform", {
-        singleton=true, fields=WoWUIStudio.TransformFields, defaults=defaults, validate=validate, create=create})
+        singleton=true, fields=WoWUIStudio.TransformFields, defaults=L.defaults, validate=L.validate, create=create})
 end

@@ -52,16 +52,13 @@ function B.define(key, fields, create, check)
     specs[key] = {singleton=true, fields=fields, defaults=defaults, validate=validate, create=create}
 end
 
-local field = B.field
-local function anchor(label)
-    return field(label,"CENTER",{enum={"CENTER","TOP","BOTTOM","LEFT","RIGHT",
-        "TOPLEFT","TOPRIGHT","BOTTOMLEFT","BOTTOMRIGHT"}})
+w.TransformFields = {}
+local labels = {anchoredPosition="Position",sizeDelta="Size Delta",scale="Scale",
+    pivot="Pivot",anchorMin="Anchor Min",anchorMax="Anchor Max"}
+for key,value in pairs(w.Layout.defaults()) do
+    local name,axis=key:match("^(%a+)([XY])$")
+    w.TransformFields[key]=B.field(labels[name].." "..axis,value)
 end
-w.TransformFields = {
-    x=field("X",0), y=field("Y",0), width=field("Ширина",64,{exclusiveMin=0}),
-    height=field("Высота",64,{exclusiveMin=0}), scale=field("Масштаб",1,{exclusiveMin=0}),
-    anchor=anchor("Точка"), relativeAnchor=anchor("Относительно")
-}
 
 local registered
 function w.RegisterBuiltins()

@@ -33,12 +33,21 @@ events:SetScript("OnEvent", function(self, event, unit)
         studio.CreateButton()
         studio.ready = true
         self:UnregisterEvent("PLAYER_LOGIN")
+        self:RegisterEvent("DISPLAY_SIZE_CHANGED")
+        self:SetAllPoints(UIParent)
+        self:SetScript("OnSizeChanged",function()
+            if studio.ready and not InCombatLockdown() then studio.Runtime.Relayout() end
+        end)
         self:RegisterEvent("PLAYER_REGEN_DISABLED")
         self:RegisterEvent("PLAYER_TARGET_CHANGED")
         self:RegisterEvent("UNIT_AURA")
         self:RegisterEvent("SPELLS_CHANGED")
         self:RegisterEvent("PLAYER_ENTERING_WORLD")
         log(ok and "инициализация завершена. /wuis" or ("Runtime: " .. err))
+    end
+    if event=="DISPLAY_SIZE_CHANGED" or event=="PLAYER_REGEN_ENABLED" or event=="PLAYER_ENTERING_WORLD" then
+        studio.Runtime.Relayout()
+        if event=="DISPLAY_SIZE_CHANGED" then return end
     end
     if studio.Editor then studio.Editor.event(event) end
     if event == "PLAYER_REGEN_DISABLED" then

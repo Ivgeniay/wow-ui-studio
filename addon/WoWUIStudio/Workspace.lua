@@ -89,6 +89,11 @@ function E.workspaceUpdate()
     local w,h,s=viewport()
     local d=E.moving
     if w~=E.vw or h~=E.vh or s~=E.vs then
+        WoWUIStudio.Runtime.Relayout()
+        if E.showSize then
+            local g=WoWUIStudio.Runtime.Geometry(E.id)
+            E.showSize(g and g.rect)
+        end
         E.moving=nil
         E.vw,E.vh,E.vs=w,h,s
         E.layout=layout(WoWUIStudioDB.editorWorkspace)

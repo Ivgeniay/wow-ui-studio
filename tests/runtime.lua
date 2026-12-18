@@ -3,9 +3,11 @@ local book, auras, combat = {mark, shot}, {}, true
 local spells = {[1130] = {mark, "", "M"}, [3044] = {shot, "", "S"}}
 local chat, frames, button = {}, {}
 SlashCmdList, UIParent, BOOKTYPE_SPELL = {}, {}, "spell"
+function UIParent:GetWidth() return 1000 end
+function UIParent:GetHeight() return 800 end
 DEFAULT_CHAT_FRAME = {AddMessage = function(_, msg) table.insert(chat, msg) end}
 function GetBuildInfo() return "3.3.5", "12340" end
-function GetAddOnMetadata() return "0.4.2" end
+function GetAddOnMetadata() return "0.4.3" end
 function InCombatLockdown() return combat end
 function GetSpellInfo(id) return unpack(spells[id] or {}) end
 function GetSpellName(i, kind) assert(kind == "spell") return book[i] end
@@ -13,6 +15,7 @@ function UnitDebuff(unit, i) assert(unit == "target" and i <= 40) return auras[i
 
 function CreateFrame(kind, name, parent, template)
     local f = {}
+    function f:SetAllPoints() end
     function f:RegisterEvent(event) self[event] = true end
     function f:UnregisterEvent(event) self[event] = nil end
     function f:SetScript(key, fn) self[key] = fn end
@@ -71,6 +74,8 @@ assert(not button and not WoWUIStudioDB and not WoWUIStudio.Project.Get())
 combat = false
 fire("PLAYER_REGEN_ENABLED")
 fire("PLAYER_ENTERING_WORLD")
+fire("DISPLAY_SIZE_CHANGED")
+frames:OnSizeChanged()
 assert(#chat == 1 and WoWUIStudioDB.schemaVersion == 1)
 assert(button.width == 64 and button.height == 64 and button.x == 0 and button.y == 200)
 assert(button.texture == "M" and click("Left","enemy") == mark)
@@ -129,6 +134,6 @@ assert(chat[#chat]:find("unsupported project schema"))
 WoWUIStudioDB = nil
 login()
 SlashCmdList.WOWUISTUDIO("core")
-assert(chat[#chat]:find("0.4.2",1,true) and chat[#chat]:find("готов") and chat[#chat]:find("1/1"))
-assert(chat[#chat]:find("схема 2"))
+assert(chat[#chat]:find("0.4.3",1,true) and chat[#chat]:find("готов") and chat[#chat]:find("1/1"))
+assert(chat[#chat]:find("схема 3"))
 print("Runtime mocks OK")

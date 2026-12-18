@@ -36,8 +36,19 @@ function P.Get()
     if project then return M.copy(project) end
     return nil, "Runtime unavailable"
 end
+local function checkBounds(order)
+    local rects = {}
+    for _,obj in ipairs(order) do
+        local parent = rects[obj.parentId] or studio.Viewport()
+        rects[obj.id] = studio.Layout.solve(parent,obj.components[1].properties)
+    end
+end
+
 function P.Validate(data)
-    local ok, err = pcall(function() M.index(M.copy(data)) end)
+    local ok, err = pcall(function()
+        local index = M.index(M.copy(data))
+        for _,order in pairs(index.order) do checkBounds(order) end
+    end)
     if not ok then return nil, tostring(err) end
     return true
 end
@@ -69,18 +80,28 @@ function S.Load()
                 scenes={{id="scene-main", name="Main", enabled=true, objects={}}}}
         end
         data = M.copy(data)
-        if type(data) == "table" and data.schemaVersion == 1 then
-            local old = M.index(data, true)
+        local legacy = type(data) == "table" and data.schemaVersion
+        if legacy == 1 then
+            local old = M.index(data, 1)
             local nextId = 1
             for id in pairs(old.ids) do
                 local n = tonumber(id:match("^ui%-(%d+)$"))
                 if n then nextId = math.max(nextId, n + 1) end
             end
-            data.schemaVersion, data.nextId = 2, nextId
+            data.nextId = nextId
+        elseif legacy == 2 then
+            M.index(data, 2)
+        end
+        if legacy == 1 or legacy == 2 then
+            data.schemaVersion = 3
         end
         local index = M.index(data)
+        -- Reject unsafe computed bounds before publishing migrated data.
+        for _,order in pairs(index.order) do checkBounds(order) end
         database, WoWUIStudioDB = db, db
-        save(data)
+        -- Keep the original SavedVariables tree until legacy scenes start successfully.
+        project,persisted = data,db.project
+        if legacy == 3 then save(data) end
         local failure
         for _, scene in ipairs(data.scenes) do
             if scene.enabled then
@@ -89,6 +110,7 @@ function S.Load()
             end
         end
         if failure then error(failure) end
+        if legacy ~= 3 then save(data) end
         return true
     end)
 end
@@ -131,6 +153,7 @@ local function edit(change)
         local index = M.index(data)
         local scene = index.scenes[id]
         local order = scene and scene.enabled and index.order[id] or nil
+        if scene and not order then checkBounds(index.order[id]) end
         revision = revision + 1
         local ok, err = apply(id, order, changed)
         if not ok then error(err) end
@@ -291,7 +314,7 @@ function studio.CreateSmokeScene()
     return edit(function(data)
         local scene = {id="wuis-smoke", name="WUIS Smoke", enabled=false, objects={{
             id="wuis-probe", name="Probe", enabled=true,
-            components={M.component("wuis-position", "Transform", {x=137})}
+            components={M.component("wuis-position", "Transform", {anchoredPositionX=137})}
         }}}
         table.insert(data.scenes, scene)
         return scene.id, scene.id

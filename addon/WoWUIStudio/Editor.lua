@@ -210,7 +210,7 @@ function E.refresh(first)
     E.blur()
     if E.moving then E.moving=nil E.layoutRestore() end
     E.stopTree()
-    E.drag,E.apply=nil,nil
+    E.drag,E.apply,E.showSize=nil,nil,nil
     E.resetting=true
     E.escape:Hide()
     E.resetting=false

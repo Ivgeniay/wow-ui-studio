@@ -1,6 +1,9 @@
 local combat, fault, now, cooldown = false, nil, 15, {10,10,1}
 local frames, counts, log, overrides, game
 UIParent, GameFontNormal = {}, {}
+function UIParent:GetWidth() return 1000 end
+function UIParent:GetHeight() return 800 end
+function UIParent:GetEffectiveScale() return .8 end
 function InCombatLockdown() return combat end
 function GetTime() return now end
 function GetSpellInfo(id)
@@ -33,6 +36,25 @@ for key in ("Parent FrameLevel Width Height Scale Point AllPoints Texture Text T
         self[key]=v
         if key==fault then error("failure "..key) end
     end
+end
+-- Native BOTTOMLEFT offsets use the receiving frame's effective scale.
+function methods:SetPoint(point,parent,relative,x,y)
+    assert(not combat and point=="BOTTOMLEFT" and relative==point and parent==self.Parent)
+    self.dx,self.dy=x,y
+    self.placed=(self.placed or 0)+1
+end
+function methods:GetEffectiveScale() return (self.Scale or 1)*self.Parent:GetEffectiveScale() end
+function methods:GetWidth() return self.AllPoints and self.AllPoints:GetWidth() or self.Width end
+function methods:GetHeight() return self.AllPoints and self.AllPoints:GetHeight() or self.Height end
+function UIParent:GetLeft() return 0 end
+function UIParent:GetBottom() return 0 end
+function methods:GetLeft()
+    if self.AllPoints then return self.AllPoints:GetLeft() end
+    return self.Parent:GetLeft()/(self.Scale or 1)+self.dx
+end
+function methods:GetBottom()
+    if self.AllPoints then return self.AllPoints:GetBottom() end
+    return self.Parent:GetBottom()/(self.Scale or 1)+self.dy
 end
 function methods:GetName() return self.name end
 function methods:GetFrameLevel() return self.FrameLevel or 1 end
@@ -91,6 +113,10 @@ local function boot()
     return ok,err
 end
 if ... == "editor" then
+    -- Editor mock supports arbitrary panel anchors and uses synthetic cursor positions.
+    function methods:SetPoint(point,parent,relative,x,y)
+        self.Point,self.dx,self.dy=point,x,y
+    end
     return {boot=boot,methods=methods,frames=function() return frames end,
         combat=function(on) combat=on end, fault=function(value) fault=value end,
         overrides=function() return overrides end, game=function() return game end}
@@ -109,8 +135,8 @@ assert(WoWUIStudioDB.project==old and old.schemaVersion==1)
 old.scenes[1].objects[2].parentId="object-9"
 assert(boot() and boot())
 local data=P.Get()
-assert(data.schemaVersion==2 and data.nextId==40 and WoWUIStudioDB.x==7 and WoWUIStudioDB.size==40)
-assert(data.scenes[1].objects[2].parentId=="object-9" and data.scenes[1].objects[1].components[1].properties.x==17)
+assert(data.schemaVersion==3 and data.nextId==40 and WoWUIStudioDB.x==7 and WoWUIStudioDB.size==40)
+assert(data.scenes[1].objects[2].parentId=="object-9" and data.scenes[1].objects[1].components[1].properties.anchoredPositionX==17)
 data.nextId=39
 reject(P.Validate(data))
 local user=assert(P.CreateScene("BuiltInDemo"))
@@ -303,3 +329,63 @@ assert(P.AddComponent(nextObj,"Button") and active("Secure") and not active("But
 assert(P.RemoveScene(user))
 clean()
 print("Components mocks OK")
+
+-- Schema 2 with a real dependency and a preserved workspace.
+local previous=WoWUIStudio.Model.copy(old)
+previous.schemaVersion,previous.nextId=2,73
+local branch=previous.scenes[1]
+branch.enabled=true
+local parent,leaf=branch.objects[1],branch.objects[2]
+parent.components[1].properties.scale=2
+leaf.components[1].properties.scale=.4
+leaf.components[2]=WoWUIStudio.Model.component("secure","SecureAction")
+leaf.components[3]=WoWUIStudio.Model.component("binding","KeyBinding",{key="F6"})
+local db=WoWUIStudioDB
+local workspace={version=1}
+db.editorWorkspace,db.project=workspace,previous
+leaf.components[1].properties.bogus=1
+reject(boot())
+assert(db.project==previous and previous.schemaVersion==2)
+leaf.components[1].properties.bogus=nil
+fault="Scale"
+reject(boot())
+assert(db.project==previous and previous.schemaVersion==2 and not R.IsSceneLoaded(branch.id))
+fault=nil
+assert(boot() and boot())
+assert(db.editorWorkspace==workspace and db.x==7 and db.y==90 and db.size==40)
+assert(db.project.nextId==73 and db.project.schemaVersion==3 and overrides.F6)
+local migrated=P.Get().scenes[1].objects[2]
+assert(migrated.parentId==parent.id and migrated.id==leaf.id and migrated.components[3].id=="binding")
+assert(migrated.components[1].properties.anchoredPositionX==17*.4 and not migrated.components[1].properties.x)
+for _,kind in ipairs({"Cooldown","Text","ProgressBar","Texture"}) do assert(P.AddComponent(leaf.id,kind)) end
+local sibling=assert(P.CreateObject(branch.id,"sibling"))
+local other=frames[#frames]
+local placements=other.placed
+assert(P.SetComponentProperties("ui-39",{scaleX=2,scaleY=.5,anchorMinX=0,anchorMaxX=1,sizeDeltaX=-20}))
+assert(P.SetComponentProperties("component-1",{scaleX=.5,scaleY=3,pivotX=.3,pivotY=.8}))
+assert(placements==other.placed)
+local function checkSurface()
+    local g=R.Geometry(leaf.id)
+    assert(g.rect.native==1 and g.effectiveScaleX==.8 and math.abs(g.effectiveScaleY-1.2)<1e-8)
+    local hit=active("Secure")
+    assert(hit.mouse and hit.Parent.Scale==2 and hit.Parent.Parent.Scale==.5)
+    for _,v in ipairs({hit,active("StatusBar"),active("Cooldown"),hit.Parent.wuisTexture,hit.Parent.wuisText.label}) do
+        local s=v:GetEffectiveScale()
+        assert(math.abs(v:GetLeft()*s-g.x)<1e-8 and math.abs(v:GetBottom()*s-g.y)<1e-8)
+        assert(math.abs(v:GetWidth()*s-g.width)<1e-8 and math.abs(v:GetHeight()*s-g.height)<1e-8)
+    end
+    assert(WoWUIStudio.Command("layout "..leaf.id):find("actual %d"))
+end
+checkSurface()
+local total,stored,rev,hit=#frames,db.project,P.Revision(),active("Secure")
+combat=true
+function UIParent:GetWidth() return 1200 end
+reject(R.Relayout())
+assert(R.Geometry(parent.id).rect.logicalX==980)
+function UIParent:GetWidth() return 1400 end
+combat=false
+assert(R.Relayout() and R.Geometry(parent.id).rect.logicalX==1380)
+assert(total==#frames and stored==db.project and rev==P.Revision() and active("Secure")==hit and overrides.F6)
+checkSurface()
+assert(R.Relayout() and other.placed==placements+1)
+print("Migration, native bounds and combat relayout OK")

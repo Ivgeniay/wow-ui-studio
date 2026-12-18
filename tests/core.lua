@@ -1,5 +1,9 @@
 local combat, calls, frames = false, 0, {}
 UIParent = {}
+function UIParent:GetWidth() return 1000 end
+function UIParent:GetHeight() return 800 end
+function UIParent:GetEffectiveScale() return .8 end
+
 function InCombatLockdown() return combat end
 local function touch()
     calls = calls + 1
@@ -29,7 +33,7 @@ local P, R, S, C, command
 local function boot()
     WoWUIStudio = {}
     frames = {}
-    for _, name in ipairs({"Model","Runtime","Transform","Builtins","Visuals","Input","Storage","Demo","Commands"}) do
+    for _, name in ipairs({"Model","Layout","Runtime","Transform","Builtins","Visuals","Input","Storage","Demo","Commands"}) do
         dofile("addon/WoWUIStudio/" .. name .. ".lua")
     end
     local w = WoWUIStudio
@@ -42,7 +46,7 @@ end
 WoWUIStudioDB = {schemaVersion=1, x=89, y=-22, size=47}
 assert(boot())
 local db = WoWUIStudioDB
-assert(db.schemaVersion == 1 and db.project.schemaVersion == 2 and db.project.nextId == 1)
+assert(db.schemaVersion == 1 and db.project.schemaVersion == 3 and db.project.nextId == 1)
 assert(db.x == 89 and db.y == -22 and db.size == 47 and #frames == 0)
 assert(R.IsSceneLoaded("scene-main") and #P.Get().scenes == 1)
 assert(command("smoke create"))
@@ -77,14 +81,14 @@ reject(P.Validate(copy))
 assert(R.LoadScene(scene))
 assert(frames[2].parent == UIParent and frames[3].parent == frames[2])
 assert(frames[3].visible and frames[2].width == 64)
-assert(P.SetComponentProperties(tid, {x=7,y=-8,width=33,height=44,scale=2,anchor="TOP",relativeAnchor="LEFT"}))
+assert(P.SetComponentProperties(tid, {anchoredPositionX=14,anchoredPositionY=-16,sizeDeltaX=33,sizeDeltaY=44,scaleX=2,scaleY=2,pivotY=1,anchorMinX=0,anchorMaxX=0}))
 local f = frames[2]
-assert(f.x == 7 and f.y == -8 and f.scale == 2 and f.width == 33 and f.height == 44)
-assert(f.anchor == "TOP" and f.relative == "LEFT" and frames[3].parent == f)
+assert(f.x == -9.5 and f.y == 148 and f.scale == 2 and f.width == 33 and f.height == 44)
+assert(f.anchor == "BOTTOMLEFT" and f.relative == "BOTTOMLEFT" and frames[3].parent == f)
 assert(P.SetParent(child, nil) and frames[3].parent == UIParent)
 assert(P.SetParent(child, root) and frames[3].parent == f)
 assert(boot() and R.GetObject(child).active and R.GetComponent(tid).active)
-assert(frames[2].x == 7 and frames[3].parent == frames[2])
+assert(frames[2].x == -9.5 and frames[3].parent == frames[2])
 otherFrame = frames[1]
 local extra = assert(P.CreateObject(main, "extra"))
 assert(extra ~= root and extra ~= child and extra ~= other)
@@ -103,14 +107,14 @@ local cycle = {}
 cycle.self = cycle
 for _, bad in ipairs({0/0, math.huge, function() end, io.stdout, cycle,
     setmetatable({}, {}), frames[1], "oops"}) do
-    reject(P.SetComponentProperties(tid, {x=bad}))
+    reject(P.SetComponentProperties(tid, {anchoredPositionX=bad}))
 end
-reject(P.SetComponentProperties(tid, {width=0}))
+reject(P.SetComponentProperties(tid, {sizeDeltaX=0}))
 reject(P.SetComponentProperties(tid, {anchor="bad"}))
 combat = true
 reject(P.CreateScene("bad"))
 reject(P.RemoveObject(root))
-reject(P.SetComponentProperties(tid, {x=13}))
+reject(P.SetComponentProperties(tid, {anchoredPositionX=13}))
 reject(R.UnloadScene(scene))
 reject(S.Save())
 reject(command("smoke create"))

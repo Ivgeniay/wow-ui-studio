@@ -39,7 +39,7 @@ end
 
 local function build(id)
     local function object(name,parent,x,y,width,height)
-        return assert(P.CreateObject(id,name,parent,{x=x,y=y,width=width,height=height}))
+        return assert(P.CreateObject(id,name,parent,{anchoredPositionX=x,anchoredPositionY=y,sizeDeltaX=width,sizeDeltaY=height}))
     end
     local function add(o,key,props) assert(P.AddComponent(o,key,props)) end
     local root = object("Root",nil,245,80,288,184)
@@ -85,7 +85,7 @@ local function status(scene,parts)
     local used, free = R.Carriers()
     local p = scene.objects[1].components[1].properties
     return string.format("%s enabled=%s loaded=%s x=%g y=%g value=%g/100 key=%s bound=%s frames=%d pool=%d left=%s",
-        scene.id,tostring(scene.enabled),tostring(R.IsSceneLoaded(scene.id)),p.x,p.y,
+        scene.id,tostring(scene.enabled),tostring(R.IsSceneLoaded(scene.id)),p.anchoredPositionX,p.anchoredPositionY,
         parts.ProgressBar.properties.value,key~="" and key or "-",tostring(R.IsBound(parts.KeyBinding.id,key)),
         used,free,parts.SecureAction.properties.left.type)
 end

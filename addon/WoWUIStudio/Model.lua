@@ -60,8 +60,9 @@ local function array(list)
     return ipairs(list)
 end
 
-function M.index(project, migrating)
-    assert(type(project) == "table" and project.schemaVersion == (migrating and 1 or 2), "unsupported project schema")
+function M.index(project, legacyVersion)
+    local migrating = legacyVersion == 1
+    assert(type(project) == "table" and project.schemaVersion == (legacyVersion or 3), "unsupported project schema")
     if not migrating then
         local n = project.nextId
         assert(type(n) == "number" and n % 1 == 0 and n >= 1 and n <= 1e12, "invalid nextId")
@@ -101,6 +102,9 @@ function M.index(project, migrating)
                 end
                 seen[c.type] = true
                 assert(type(c.properties) == "table", "invalid properties")
+                if legacyVersion and i == 1 then
+                    c.properties = studio.Layout.migrate(c.properties)
+                end
                 local ok, err = spec.validate(M.copy(c.properties))
                 assert(ok, err or ("invalid properties for " .. c.type))
             end
