@@ -498,7 +498,12 @@ function P.GraphLab(id,manifest)
     end)
 end
 function P.ViewLab(id,manifest,report)
-    if not manifest then return P.RemoveScene(id) end
+    if not studio.Editor.open then return fail("Нужен Edit") end
+    if not manifest then
+        local scene=M.index(project).scenes[id]
+        if not scene or not scene[report and "reportLab" or "viewLab"] then return fail("Нет демо") end
+        return P.RemoveScene(id)
+    end
     return edit(function(_,idx)
         assert(studio.Editor.open,"Нужен Edit")
         assert(idx.scenes[id])[report and "reportLab" or "viewLab"]=M.copy(manifest)

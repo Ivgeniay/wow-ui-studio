@@ -251,11 +251,13 @@ function E.refresh(first)
     E.note("ID • Поле → наведите на строку или вне дерева → Shift + ЛКМ")
 end
 function E.cancel()
+    if E.confirm then P.CancelDeletes() end
     E.menu,E.confirm,E.draft=nil,nil,nil
     E.refresh()
 end
 function E.select(id)
     if not E.guardForm() then return end
+    if E.confirm then P.CancelDeletes() end
     E.id,E.component,E.menu,E.confirm,E.draft=id,nil,nil,nil,nil
     local obj=E.idx.objects[id]
     while obj do

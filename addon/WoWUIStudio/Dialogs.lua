@@ -37,7 +37,7 @@ local function setup()
     window=f
     f:Hide()
     f:SetFrameStrata("DIALOG")
-    f:SetPoint("CENTER",UIParent,"CENTER",0,100)
+    f:SetPoint("TOP",UIParent,"TOP",0,-24)
     f:SetWidth(480)
     f:SetHeight(248)
     f:EnableMouse(true)

@@ -754,6 +754,10 @@ for _,command in ipairs({false,true}) do
         assert(WoWUIStudio.Command("viewdemo remove"))
     else info("|cffffab96Удалить сцену") end
     assert(E.confirm and E.confirm.id==lab)
+    local abandoned=E.confirm
+    info("Отмена")
+    assert(not P.CommitDelete(abandoned))
+    if command then assert(w.Command("viewdemo remove")) else info("|cffffab96Удалить сцену") end
     info("Да, удалить")
     assert(not E.idx.scenes[lab] and E.close())
 end
