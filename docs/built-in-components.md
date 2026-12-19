@@ -1,4 +1,4 @@
-# Встроенные компоненты 0.7.0
+# Встроенные компоненты 0.8.0
 
 В одном объекте допустим один экземпляр каждого типа. Первый компонент всегда включённый Transform. Все прочие можно отдельно выключить. Независимые компоненты можно добавлять в любом порядке. KeyBinding требует предшествующий SecureAction. Сначала удаляйте привязку, затем действие. Состояние объекта и родителей учитывается по [контракту ядра](runtime-core.md).
 
@@ -10,6 +10,8 @@ Components.List() возвращает ключи, Components.GetType(key).field
 
 | Тип | Свойства и дефолты | Поведение |
 | --- | --- | --- |
+| Layout | Vertical, Stretch, size 30, spacing и отступы 0 | Автоматическое размещение детей |
+| CollectionView | Размещение как у Layout, Scroll, Index, templateId и variable пусты | [Виртуальные строки](templates.md) |
 | Transform | anchoredPosition 0, sizeDelta 64, scale 1, pivot и anchorMin/Max 0.5 по каждой оси | [Плоские поля X/Y, границы и адаптер](layout-system.md). Визуальные компоненты и поверхность ввода следуют одному носителю |
 | Texture | sourceType=path, spell или asset с [assetId](texture-catalog.md), path=Interface\\Icons\\INV_Misc_QuestionMark, spellId=1, color RGBA, layer=ARTWORK или BACKGROUND, BORDER, OVERLAY | Заполняет носитель. Путь от каталога с разделителем, без URL, управляющих символов и двух точек. Для spell третье значение GetSpellInfo или знак вопроса |
 | Text | text="" (строка), font=GameFontNormal или GameFontHighlight, GameFontNormalLarge, color RGBA, horizontal=CENTER или LEFT, RIGHT, vertical=MIDDLE или TOP, BOTTOM | FontString с резервным GameFontNormal. Размер и перенос определяет клиент. UTF-8 передаётся целиком |
