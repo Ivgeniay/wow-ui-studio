@@ -25,11 +25,23 @@ local function tick()
     for _,f in ipairs(mock.frames()) do if f.scripts.OnUpdate then f.scripts.OnUpdate(f,.01) end end
 end
 assert(mock.boot())
+local initial=WoWUIStudio
+local oldGraph=assert(initial.Graph.Create("Before migration"))
+local oldNode=assert(initial.Graph.Add(oldGraph,"Start",{},12,34))
+local oldObject=assert(initial.Project.CreateObject("scene-main","Before migration"))
+local oldBehavior=assert(initial.Project.AddComponent(oldObject,"Behavior",{graphId=oldGraph}))
 local old=WoWUIStudioDB.project
+old.graphs[oldGraph].variables=nil
+local oldNext=old.nextId
 old.schemaVersion,old.records,old.scenes[1].variables=5,nil,nil
 assert(mock.boot() and WoWUIStudioDB.project.schemaVersion==6)
 local w=WoWUIStudio
 local P,R,G,S,A,E=w.Project,w.Runtime,w.Graph,w.State,w.GraphRuntime,w.GameEvents
+local migrated=P.Get()
+assert(migrated.nextId==oldNext and migrated.graphs[oldGraph].variables)
+assert(G.Find(migrated.graphs[oldGraph],oldNode).position.y==34)
+assert(A.Inspect(oldBehavior).graph==oldGraph)
+assert(P.RemoveObject(oldObject) and G.Delete(oldGraph))
 local scene=assert(P.CreateScene("custom"))
 local g=assert(G.Create("Collector"))
 local function node(key,c) return assert(G.Add(g,key,c)) end
@@ -93,6 +105,12 @@ local function attach(label)
 end
 local collector=attach("one")
 local collector2=attach("two")
+local outside=assert(P.CreateObject("scene-main","Foreign"))
+local idx=w.Model.index(P.Get())
+local ok,why=pcall(A.Check,idx,idx.objects[outside],idx.project.graphs[g])
+assert(not ok and why:find("variable scene"))
+assert(P.RemoveObject(outside))
+assert(not P.RemoveScene(scene))
 assert(S.Edit("rename",r,dmg,"Damage"))
 assert(S.Edit("rename",nil,r,"TotalsRow"))
 assert(S.Edit("rename",scene,stats,"Rows"))
@@ -101,6 +119,10 @@ assert(P.Validate(P.Get()))
 local broken=P.Get()
 broken.records[r].version=2
 assert(not P.Validate(broken))
+assert(not G.Compile(broken.graphs[g],broken))
+broken=P.Get()
+broken.scenes[2].variables[stats]=nil
+assert(not P.Validate(broken) and not G.Compile(broken.graphs[g],broken))
 assert(mock.boot())
 w=WoWUIStudio
 P,R,G,S,A,E=w.Project,w.Runtime,w.Graph,w.State,w.GraphRuntime,w.GameEvents
