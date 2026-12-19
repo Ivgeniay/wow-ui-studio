@@ -801,6 +801,22 @@ do
     info("Да, удалить")
     assert(not E.idx.scenes[lab] and E.close())
 end
+do
+    local lab=assert(P.CreateScene("Old graph demo","WUIS.GraphDemo.1"))
+    local owner=assert(P.CreateObject(lab,"Source"))
+    local label=assert(P.AddComponent(owner,"Text"))
+    local g=assert(w.Graph.Create("Old graph"))
+    assert(w.Graph.Add(g,"Set.Text.text",{target=label}))
+    assert(P.AddComponent(owner,"Behavior",{graphId=g}))
+    assert(not w.Command("graphdemo remove"))
+    assert(E.toggle())
+    local _,notice=w.Command("graphdemo remove")
+    assert(notice:find("Инспектор") and E.confirm.id==lab)
+    info("+ Граф Old graph • 1")
+    info("Включить граф в удаление")
+    info("Да, удалить")
+    assert(not E.idx.scenes[lab] and not E.data.graphs[g] and E.close())
+end
 local one=assert(P.CreateObject("scene-main","A"))
 local two=assert(P.CreateObject("scene-main","B"))
 local three=assert(P.CreateObject("scene-main","C"))

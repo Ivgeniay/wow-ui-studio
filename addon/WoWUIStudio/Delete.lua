@@ -219,7 +219,7 @@ function P.ResolveDelete(plan,index,action)
     return attempt(function()
         local p=current(plan)
         local choices=M.copy(p.choices)
-        local r=assert(build(p.id,choices).conflicts[index])
+        local r=assert(build(p.id,choices,p.system).conflicts[index])
         if action=="include" and r.include then choices[r.owner]="include"
         elseif action=="detach" and next(r.users) then
             for key in pairs(r.users) do choices[key]="detach" end
@@ -227,7 +227,7 @@ function P.ResolveDelete(plan,index,action)
             assert(r.options[action],"Недопустимая замена")
             choices[r.slot or r.node.."."..r.field]=action
         end
-        local result=build(p.id,choices)
+        local result=build(p.id,choices,p.system)
         plans[plan]=nil
         return result
     end)
@@ -247,10 +247,17 @@ function P.RemoveScene(id)
     if id~=plans[plan].scene then return nil,"Нет сцены" end
     return P.CommitDelete(plan)
 end
-function w.RemoveSystemScene(id)
+function w.RemoveSystemScene(id,review)
     local s=M.index(P.Get()).scenes[id]
     if not s or not (s.marker or id=="wuis-smoke") then return nil,"Нет служебной сцены" end
     local plan,err=attempt(build,id,{},true)
     if not plan then return nil,err end
+    if review or #plan.conflicts>0 then
+        if not w.Editor or not w.Editor.open or w.Editor.template then
+            return nil,"Есть внешние ссылки • повторите команду в Edit сцены"
+        end
+        w.Editor.requestDelete(id,plan)
+        return nil,"Проверьте план в Инспекторе"
+    end
     return P.CommitDelete(plan)
 end

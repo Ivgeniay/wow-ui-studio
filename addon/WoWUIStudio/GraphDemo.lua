@@ -87,7 +87,8 @@ function w.GraphDemo(action)
             if action=="load" then assert(R.LoadScene(scene.id))
             elseif action=="unload" then assert(R.UnloadScene(scene.id))
             elseif action=="remove" then
-                assert(w.RemoveSystemScene(scene.id))
+                local ok,err=w.RemoveSystemScene(scene.id)
+                if not ok then return nil,err end
                 return "Demo удалена"
             end
             return scene.id.." loaded="..tostring(R.IsSceneLoaded(scene.id))

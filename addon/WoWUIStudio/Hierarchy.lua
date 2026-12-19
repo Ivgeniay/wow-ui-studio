@@ -153,7 +153,7 @@ local function line(p,title,run,selected)
     nextRow(p)
 end
 E.line=line
-function E.requestDelete(id)
+function E.requestDelete(id,systemPlan)
     assert(E.open and not E.template and not InCombatLockdown(),"Нужен Edit сцены")
     if E.graph or E.tool or not E.guardForm() then return E.note("Закройте инструмент или примените правку") end
     for kind,pool in pairs(E.info.pools) do
@@ -165,7 +165,8 @@ function E.requestDelete(id)
         end
     end
     if E.id~=id and E.draft and E.menu~="variables" then return E.note("Закройте форму компонента") end
-    local plan,err=P.PlanDelete(id)
+    local plan,err=systemPlan
+    if not plan then plan,err=P.PlanDelete(id) end
     if not plan then return E.note(err) end
     if E.id~=id then E.draft,E.component,E.menu=nil,nil,nil end
     E.id,E.confirm,E.returnDelete=id,plan,nil
@@ -261,7 +262,11 @@ end
 function E.inspect(p)
     if E.returnDelete then
         local id=E.returnDelete
-        line(p,"Пересчитать удаление",function() E.requestDelete(id) end)
+        line(p,"Пересчитать удаление",function()
+            local scene=E.idx.scenes[id]
+            if scene and (scene.marker or id=="wuis-smoke") then w.RemoveSystemScene(id,true)
+            else E.requestDelete(id) end
+        end)
     end
     local o,s,id=E.object,E.scene,E.id
     if E.templateHeader(p) then return end
