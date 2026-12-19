@@ -13,7 +13,7 @@
 - Core.lua отвечает за единый запуск. HunterButton.lua остаётся отдельной демонстрацией. В ядро не добавлять знания о классах и способностях.
 - В WoWUIStudioDB.project хранить только данные. Изменения проводить через Project и Runtime с проверкой копии до применения. В бою отклонять мутации без очереди.
 - Синхронизировать версию и порядок TOC со сборкой и проверкой ZIP. Запускать luac 5.1, девять Lua-тестов, включая tests/layout.lua, tests/data.lua, tests/graph.lua, tests/state.lua и tests/events.lua, сборку и проверку архива по README.
-- Вести REPORT.md, TESTS.md и GIT.md в report/STEP_07_EVENTS_STATE_COLLECTIONS/. Работать в feature/step-07-events-state-collections. Не сливать в main до приёмки 0.7.0 и разрешения оператора.
+- Вести REPORT.md, TESTS.md и GIT.md в report/STEP_08_TEMPLATES_COLLECTION_VIEW_LAYOUT/. Работать в feature/step-08-templates-collection-view-layout. Не сливать в main до приёмки 0.8.0 и разрешения оператора.
 - Transform хранит только плоские пары anchoredPosition, sizeDelta, scale, pivot, anchorMin и anchorMax с суффиксами X/Y. Layout.lua вычисляет прямоугольники до применения к Frames. В бою отложить служебный пересчёт до выхода.
 - База версии 1, проект схемы 6. Сохранять монотонный nextId и прежние ID. Пользоваться Project API, сохранять порядок Transform → остальные и SecureAction → KeyBinding.
 - Не смешивать обычные и защищённые пулы, не перезаписывать защищённый OnClick и чужие привязки. Очищать ресурсы при деактивации и выгрузке. Демо создавать только явно.
@@ -25,3 +25,6 @@
 - Привязки через Project.SetBinding и разрешённые поля реестра. В бою только безопасные визуальные setter’ы. Assets.lua хранит постоянные ссылки, эксперимент TextureProbe требует отдельной проверки в игре.
 - Graph API хранит декларации и позиции, Behavior ссылается по graphId. Исполнитель работает только в Play. Сохранять типизацию, границы событий, бюджеты и одного владельца поля. Новые узлы регистрировать через Graph.Register.
 - В базу пишутся только объявления State и defaults. Изменения деклараций доступны в Edit. Scene и Instance живут до выгрузки или снятия назначения. Общий адаптер журнала фиксирует membership при получении. Объединять можно только уведомления состояния. Не добавлять DamageMeter.
+
+- Выполнять [STEP 08](tasks/STEP_08_TEMPLATES_COLLECTION_VIEW_LAYOUT.md). Учитывать [UX-backlog STEP 11](tasks/STEP_11_EDITOR_UX_BACKLOG.md). Этапы 09–12 не начинать.
+- Выпускать только один полный ZIP с ресурсами. Сохранять определения шаблонов, исключать экземпляры и preview. В бою использовать только подготовленные визуальные слоты.
