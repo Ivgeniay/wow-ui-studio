@@ -26,6 +26,7 @@ Views.lua
 GameEvents.lua
 GraphRuntime.lua
 Dialogs.lua
+Chat.lua
 GraphDemo.lua
 ViewDemo.lua
 Demo.lua

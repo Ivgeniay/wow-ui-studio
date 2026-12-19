@@ -158,6 +158,11 @@ local function compile(g,draft,project)
                 end
             end
             if not draft then
+                if p.d.clickOnly then
+                    for root in pairs(p.roots) do
+                        assert(plan.byId[root].d.key=="Click","Preview • только Click")
+                    end
+                end
                 for k,t in pairs(p.d.inputs) do
                     if t=="Exec" then assert(next(p.roots),"disconnected Exec")
                     else assert(p.data[k] or p.d.literal and p.d.literal[k],"missing "..k) end

@@ -9,7 +9,12 @@ local function hide()
     if not shown then return end
     shown=nil
     window:Hide()
-    for _,button in ipairs(window.actions) do button:SetScript("OnClick",nil) end
+    window:UnregisterAllEvents()
+    window:SetScript("OnEvent",nil)
+    for _,button in ipairs(window.actions) do
+        button:SetScript("OnClick",nil)
+        button:SetScript("OnMouseUp",nil)
+    end
     window.body:SetText("")
     window.title:SetText("")
 end
@@ -59,6 +64,70 @@ local function setup()
     f:SetScript("OnHide",function() finish(shown,"cancelled") end)
     table.insert(UISpecialFrames,"WUISRequest")
 end
+local lastAttempt=-math.huge
+local function notice(text)
+    DEFAULT_CHAT_FRAME:AddMessage("WUIS • "..text)
+end
+local function preview(q,action)
+    local chat=w.Chat
+    local page=q.page
+    local text=q.pages[page]
+    local audience=q.audience
+    local function refresh()
+        hide()
+        render()
+    end
+    if audience and audience~=chat.Audience(q.channel) then q.invalid=true end
+    local localOnly=q.channel=="LOCAL"
+    local status=q.invalid and "Состав изменился • откройте заново"
+        or not localOnly and not audience and "Канал недоступен • откройте заново"
+    window.title:SetText(q.channel.." • "..page.."/"..math.max(1,#q.pages).." • "..(text and #text or 0).." байт"..
+        (status and "\n"..status or ""))
+    window.body:SetText(text or q.status)
+    action(2,nil)
+    action(3,nil)
+    if not text then return end
+    if localOnly or status then
+        if page<#q.pages then action(2,"Далее",function() q.page=page+1 refresh() end) end
+        return
+    end
+    -- Deliberately separate from OnClick, graph execution and synthetic Button:Click().
+    for _,event in ipairs({"PARTY_MEMBERS_CHANGED","RAID_ROSTER_UPDATE","PLAYER_ENTERING_WORLD"}) do
+        window:RegisterEvent(event)
+    end
+    window:SetScript("OnEvent",function()
+        if chat.Audience(q.channel)~=audience then
+            q.invalid=true
+            if not InCombatLockdown() then refresh() end
+        end
+    end)
+    local send=window.actions[3]
+    send.text:SetText("Отправить")
+    send:Show()
+    local function transmit(button,mouse)
+        if send:GetScript("OnMouseUp")~=transmit then return end
+        if mouse~="LeftButton" or button~=send or shown~=q or page~=q.page or q.invalid
+            or InCombatLockdown() or w.Editor.open or not send:IsVisible() or not MouseIsOver(send) then return end
+        if chat.Audience(q.channel)~=audience then
+            q.invalid=true
+            refresh()
+            return notice("Адресаты изменились • нужен новый просмотр")
+        end
+        local now=GetTime()
+        if now-lastAttempt<1 then return notice("Слишком быстро • повторите вручную позже") end
+        lastAttempt=now
+        q.page=page+1
+        chat.attempts=chat.attempts+1
+        local ok,result=pcall(SendChatMessage,text,q.channel)
+        if not ok or result==false then
+            finish(q,"cancelled")
+            return notice("Ошибка отправки • проверьте канал и права")
+        end
+        if q.page>#q.pages then finish(q,"sent") else refresh() end
+        notice("Попытка отправки в "..q.channel.." • доставка не подтверждена")
+    end
+    send:SetScript("OnMouseUp",transmit)
+end
 render=function()
     local q=queue[1]
     if shown==q or InCombatLockdown() then return end
@@ -71,11 +140,16 @@ render=function()
         if not label then b:Hide() return end
         b.text:SetText(label)
         b:SetScript("OnClick",function(_,mouse)
-            if shown==q and mouse=="LeftButton" and not InCombatLockdown() then callback() end
+            if shown==q and b:IsVisible() and mouse=="LeftButton" and not InCombatLockdown() then callback() end
         end)
         b:Show()
     end
     action(1,"Закрыть",function() finish(q,"cancelled") end)
+    if q.preview then
+        preview(q,action)
+        window:Show()
+        return
+    end
     window.title:SetText(q.title)
     window.body:SetText(q.message)
     action(2,q.no,function() finish(q,"declined") end)
@@ -117,6 +191,7 @@ local function request(q)
     table.insert(queue,q)
     render()
 end
+w.RequestPreview=request
 local function field(default) return {type="String",default=default} end
 local function check(c)
     assert(#c.key<=64 and c.key:find("%S"),"Dialog key")

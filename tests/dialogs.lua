@@ -2,6 +2,8 @@ local mock=assert(loadfile("tests/components.lua"))("editor")
 local m=mock.methods
 dofile("tests/view_mock.lua")(mock)
 UISpecialFrames={}
+function m:GetScript(k) return self.scripts[k] end
+function m:IsVisible() return self.shown end
 function m:SetFrameStrata(s) self.strata=s end
 local script=m.SetScript
 function m:SetScript(k,v)
