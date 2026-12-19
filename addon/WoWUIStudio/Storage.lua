@@ -327,6 +327,13 @@ function P.MoveObject(id, target, zone)
     end)
 end
 
+function P.SetGroupAlpha(id,value)
+    return edit(function(_,idx)
+        assert(type(value)=="number" and value>=0 and value<=1,"Непрозрачность группы 0-100%")
+        idx.objects[id].groupAlpha=value
+        return idx.owner[id].id
+    end)
+end
 function P.SetObjectEnabled(id, enabled)
     return edit(function(_, idx)
         assert(idx.objects[id], "unknown object").enabled = enabled
@@ -518,5 +525,19 @@ function P.ViewLab(id,manifest,report)
         assert(studio.Editor.open,"Нужен Edit")
         assert(idx.scenes[id])[field]=M.copy(manifest)
         return id
+    end)
+end
+
+function P.RepairStatisticsTitles(id,revision)
+    if not studio.Editor.open or studio.Editor.template or revision~=P.Revision() then return nil,"Обновите просмотр" end
+    return templateEdit(nil,function(_,_,graphs,idx)
+        local changes=P.StatisticsTitles(idx.project,id)
+        assert(#changes>0,"Нет подтверждённых заголовков")
+        for _,patch in ipairs(changes) do
+            local graph=graphs[patch.graph]
+            studio.Graph.Find(graph,patch.node).config.value=patch.title
+            graph.generation=graph.generation+1
+            studio.Graph.ValidateDraft(graph,idx.project)
+        end
     end)
 end

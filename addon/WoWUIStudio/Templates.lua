@@ -54,7 +54,7 @@ function T.plan(data,t)
     end
     assert(#t.objects>0 and #t.objects<=64,"Template requires 1..64 objects")
     for _,o in ipairs(t.objects) do
-        fields(o,{id=true,name=true,parentId=true,enabled=true,components=true})
+        fields(o,{id=true,name=true,parentId=true,groupAlpha=true,enabled=true,components=true})
         localId(o.id)
         if not o.parentId then assert(not root,"Нужен один корень") root=o end
         for _,c in ipairs(o.components) do

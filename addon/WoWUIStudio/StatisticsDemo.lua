@@ -144,7 +144,7 @@ function w.StatisticsDemo(action)
         refresh(tab,show)
         local color=from(active,node("BooleanColor",{yes={.04,.52,.56,1},no={.08,.24,.34,1}}))
         link(show,"next",from(color,node("Set.Shape.fillColor",{target=accents[i]})))
-        link(node("Start"),"exec",from(constant("String","◆ "..title),node("Set.Text.text",{target=heading})))
+        link(node("Start"),"exec",from(constant("String",title),node("Set.Text.text",{target=heading})))
         section()
         local write=set(rows,sorted(k))
         refresh(totals,write)
@@ -275,4 +275,47 @@ function w.StatisticsDemo(action)
     assert(w.Runtime.LoadScene(scene))
     E.select(scene)
     return "Combat Statistics • /wuis play"
+end
+
+-- Match the original private heading path only. An edited graph or another
+-- consumer of the string is not a safe candidate for a bulk replacement.
+function P.StatisticsTitles(data,id)
+    local idx=w.Model.index(data)
+    local scene=idx.scenes[id]
+    local lab=scene and scene.statsLab
+    local changes={}
+    if type(lab)~="table" or type(lab.graphs)~="table" or not data.records[lab.record] then return changes end
+    for i,title in ipairs({"Урон","Лечение","Предложения воскрешения"}) do
+        for key,owned in pairs(lab.graphs) do
+            local g=data.graphs[key]
+            if owned==true and g and g.name=="View / "..title then
+                local start,n,set=g.nodes[12],g.nodes[13],g.nodes[14]
+                local target=set and idx.components[set.config.target]
+                local heading=target and idx.owner[target.id]
+                local panel=heading and idx.objects[heading.parentId]
+                local uses,valid,linked,trigger=0,true,false,false
+                for _,c in pairs(idx.components) do
+                    if c.type=="Behavior" and c.properties.graphId==key then
+                        uses=uses+1
+                        if idx.owner[idx.owner[c.id].id]~=scene then valid=false end
+                    end
+                end
+                if n and set and start and start.type=="Start" and n.type=="String" and n.config.value=="◆ "..title
+                    and set.type=="Set.Text.text" and target and target.type=="Text" and heading.name=="Heading"
+                    and panel and panel.name=="Panel "..i and idx.owner[panel.id]==scene then
+                    for _,edge in ipairs(g.edges) do
+                        if edge.from==n.id then
+                            if edge.to==set.id and edge.input=="value" and edge.out=="value" then linked=true
+                            else valid=false end
+                        end
+                        if edge.from==start.id and edge.to==set.id and edge.input=="enter" and edge.out=="exec" then trigger=true end
+                    end
+                    if valid and uses==1 and linked and trigger then
+                        changes[#changes+1]={graph=key,node=n.id,title=title}
+                    end
+                end
+            end
+        end
+    end
+    return changes
 end

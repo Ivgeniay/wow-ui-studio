@@ -11,6 +11,39 @@ local function tint(f,r,g,b,a)
     f.bg:SetTexture(r,g,b,a or 1)
 end
 E.tint=tint
+E.style={
+    panel={.157,.169,.192,.99}, header={.133,.145,.165}, field={.098,.110,.129},
+    edge={.275,.29,.329}, focus={.467,.718,1}, text={.875,.89,.914},
+    muted={.627,.663,.71}, selected={.169,.322,.49}, command={.224,.243,.278}
+}
+local style=E.style
+local function field(box,focused)
+    if not box.border then
+        local edge=box:CreateTexture(nil,"BACKGROUND")
+        edge:SetPoint("TOPLEFT",box,"TOPLEFT",-1,1)
+        edge:SetPoint("BOTTOMRIGHT",box,"BOTTOMRIGHT",1,-1)
+        box.border=edge
+        box.bg=box:CreateTexture(nil,"BORDER")
+        box.bg:SetAllPoints(box)
+    end
+    tint(box,unpack(style.field))
+    box.border:SetTexture(unpack(focused and style.focus or style.edge))
+end
+
+function E.simple(box,commit)
+    local function accept()
+        if box.editable and box:GetText()~=box.initial and E.open and not InCombatLockdown()
+            and not E.peek and not E.hiding and not E.optionsOpen and not E.tool then
+            local before=box.initial
+            commit()
+            if box.initial==before and box:GetText()~=before then
+                E.note(E.status.tip.." • было "..before)
+            end
+        end
+    end
+    box.commit=accept
+    box:SetScript("OnEnterPressed",accept)
+end
 
 local function label(f)
     local text=f:CreateFontString(nil,"OVERLAY","GameFontHighlight")
@@ -42,6 +75,10 @@ end
 local function escape()
     if E.optionsOpen then return E.hideOptions() end
     if E.peek then return E.cancelPicking() end
+    if E.focus and E.focus.box.commit then
+        local box=E.focus.box
+        box:SetText(box.initial) box:ClearFocus() return
+    end
     if E.tool and not E.moving then return E.closeTool() end
     if E.moving then
         E.moving=nil
@@ -67,7 +104,7 @@ local function slot(panel,kind,x,width,height)
             local clip=CreateFrame("ScrollFrame",nil,panel)
             clip:EnableMouseWheel(true)
             clip:SetScript("OnMouseWheel",scroll)
-            tint(clip,.035,.055,.09)
+            tint(clip,unpack(style.field))
             f=CreateFrame("EditBox",nil,clip)
             f:SetWidth(width)
             f:SetHeight(height)
@@ -87,8 +124,11 @@ local function slot(panel,kind,x,width,height)
             f:SetFontObject(GameFontHighlight)
             f:SetTextInsets(5,5,3,3)
             f:SetScript("OnEscapePressed",escape)
-            f:SetScript("OnEditFocusGained",function(box) E.focusBox(box) tint(box,.12,.29,.36) end)
-            f:SetScript("OnEditFocusLost",function(box) E.blur(box) if E.open then tint(box,.035,.055,.09) end end)
+            f:SetScript("OnEditFocusGained",function(box) E.focusBox(box) field(box,true) end)
+            f:SetScript("OnEditFocusLost",function(box) local real=E.focus and E.focus.box==box and box:IsVisible()
+                E.blur(box)
+                if E.open then field(box,false) end
+                if real and box.commit then box.commit() end end)
             f:SetScript("OnHide",E.blur)
         else
             label(f)
@@ -99,7 +139,7 @@ local function slot(panel,kind,x,width,height)
             glow:SetTexture(.45,.83,1,.18)
         end
     end
-    f.window,f.baseWidth=panel.window,width
+    f.window,f.baseWidth,f.homeX,f.homeY=panel.window,width,x,panel.y
     f.stretch=panel.base and x+width==panel.base-5
     local frame=f.clip or f
     frame:ClearAllPoints()
@@ -124,14 +164,15 @@ function E.button(panel,x,width,title,run,selected)
     if f.icon then f.icon:Hide() end
     f.run,f.tip,f.layoutSelector=run,title,nil
     f.text:SetText(title)
-    if selected then tint(f,.04,.39,.45)
-    elseif run then tint(f,.16,.23,.32)
-    else tint(f,.09,.13,.19) end
+    f.baseColor=selected and style.selected or run and style.command or style.panel
+    tint(f,unpack(f.baseColor))
+    f.text:SetTextColor(unpack((selected or run) and style.text or style.muted))
     return f
 end
 function E.box(panel,x,width,value,multi)
     local f=slot(panel,multi and "Multi" or "EditBox",x,width,multi and 84 or 25)
-    tint(f,.035,.055,.09)
+    field(f,false)
+    f.commit,f.previewColor=nil,nil
     f.editable=true
     f:SetScript("OnMouseDown",raise)
     f:SetMultiLine(multi or false)
@@ -182,15 +223,17 @@ local function setup()
     root:SetAllPoints(UIParent)
     root:SetFrameStrata("FULLSCREEN_DIALOG")
     E.windows={}
-    E.tree=side(root,"tree","•  Иерархия  •",244)
-    E.info=side(root,"info","•  Инспектор  •",326)
+    E.tree=side(root,"tree","Иерархия",244)
+    E.project=side(root,"project","Проект",244)
+    E.info=side(root,"info","Инспектор",326)
     E.toolbox=side(root,"tool","• Текстуры и связи •",326)
     E.setupGraph(side(root,"graph","• NodeGraph •",326))
-    local bar=E.window(root,"bar","• WUIS •")
+    local bar=E.window(root,"bar","WUIS   EDIT")
     bar.pools,bar.y={},3
-    E.button(bar,104,111,"Иерархия",function() E.toggleWindow("tree") end)
-    E.button(bar,219,115,"Инспектор",function() E.toggleWindow("info") end)
-    E.button(bar,338,136,"Выйти из Edit",function() E.close() end,true)
+    E.button(bar,104,94,"Иерархия",function() E.toggleWindow("tree") end)
+    E.button(bar,201,98,"Инспектор",function() E.toggleWindow("info") end)
+    E.button(bar,378,96,"Выйти из Edit",function() E.close() end,true)
+    E.button(bar,302,73,"Проект",function() E.toggleWindow("project") end)
     bar.y=32
     E.button(bar,6,104,"+ Сцена",function() E.change(P.CreateScene,true,"Сцена") end)
     E.button(bar,114,124,"+ Объект",function()
@@ -198,19 +241,46 @@ local function setup()
         E.fold[E.id]=nil
         E.change(P.CreateObject,true,E.scene.id,"Объект",E.object and E.id)
     end)
-    E.button(bar,242,232,"Сбросить расположение",function()
-        DEFAULT_CHAT_FRAME:AddMessage("WUIS • "..E.resetUI())
+    local view,examples
+    view=E.button(bar,242,112,"Вид  >",function()
+        E.dropdown(view,{{1,"Выбранное"},{2,"Все"},{3,"Без контуров"},
+            {4,(E.grid and "[x] " or "[ ] ").."Сетка"},{5,(E.dim and "[x] " or "[ ] ").."Приглушить фон"},
+            {6,E.solo and "Показать всё" or "Изолировать ветку"},{7,"Сбросить расположение"}},
+            E.outlines or 1,function(i)
+                if i<=3 then E.outlines=i
+                elseif i==4 then E.grid=not E.grid
+                elseif i==5 then E.dim=not E.dim
+                elseif i==6 then
+                    if not E.solo and not E.object then return E.note("Выберите объект") end
+                    if E.solo then E.solo=nil else E.solo=E.id end
+                    R.Isolate(E.solo)
+                else return E.note(E.resetUI()) end
+                E.canvas()
+            end)
+    end)
+    examples=E.button(bar,358,116,"Примеры  >",function()
+        E.dropdown(examples,{{1,(w.hunterEnabled and "[x] " or "[ ] ").."Кнопка охотника"}},nil,function()
+            local ok,err=w.SetHunterExample(not w.hunterEnabled)
+            E.note(ok and (w.hunterEnabled and "Пример включён" or "Пример отключён") or err)
+        end)
     end)
     bar.y=61
-    E.status=E.button(bar,6,468,"",function() DEFAULT_CHAT_FRAME:AddMessage(E.status.tip) end)
+    E.status=E.button(bar,6,354,"",function() E.details(E.status.tip) end)
+    E.button(bar,364,110,"Подробнее",function() E.details(E.status.tip) end)
     local cancel=CreateFrame("Frame","WUISCancelEdit",root)
     cancel:Hide()
     cancel:SetScript("OnHide",function() if E.open and not E.resetting then escape() end end)
     table.insert(UISpecialFrames,"WUISCancelEdit")
     E.escape,E.root=cancel,root
 end
+function E.summary(text,err)
+    local reason=text:gsub("^.-%.lua:%d+: ","")
+    if reason~=text then return (reason:find("attempt to") and "Ошибка Lua • " or "Данные • ")..reason end
+    if err then return "Граф • "..reason end
+    return reason
+end
 function E.note(text)
-    E.status.text:SetText(text)
+    E.status.text:SetText(E.summary(tostring(text)))
     E.status.tip=text
 end
 
@@ -236,6 +306,9 @@ function E.refresh(first)
     E.scene=E.idx.scenes[E.id] or (E.object and E.idx.owner[E.id])
     if not E.scene then E.id=nil end
     E.locked=E.scene and (E.scene.marker or E.scene.id=="wuis-smoke")
+    local back=not E.template and E.back
+    if back then E.component,E.resource,E.filter,E.back=back.component,back.resource,back.filter,nil end
+    E.catalog()
     for _,panel in ipairs({E.tree,E.info}) do
         if panel==E.info or E.treeRev~=E.rev or E.treeId~=E.id then
             local offset=panel.scroll:GetVerticalScroll()
@@ -246,10 +319,20 @@ function E.refresh(first)
             panel.scroll:SetVerticalScroll(first and panel==E.info and 0 or math.min(offset,panel.scroll:GetVerticalScrollRange()))
         end
     end
-    if E.menu then E.escape:Show() end
+    if back then
+        E.info.scroll:SetVerticalScroll(back.scroll)
+        E.tree.scroll:SetVerticalScroll(back.tree)
+        E.project.scroll:SetVerticalScroll(back.project)
+    end
+    if E.menu or E.layoutDirty then E.escape:Show() end
     E.treeRev,E.treeId=E.rev,E.id
+    if E.solo and not E.idx.objects[E.solo] then E.solo=nil end
+    R.Isolate(E.solo)
     E.canvas()
-    E.note("ID • Поле → наведите на строку или вне дерева → Shift + ЛКМ")
+    local path=E.scene and E.scene.name or "Готово"
+    if E.object then path=path.." / "..E.object.name end
+    if E.resource then path="Проект / "..E.data[E.resource.kind][E.resource.id].name end
+    E.note(path..(E.solo and " • Изоляция" or "")..(E.layoutDirty and " • Черновик" or ""))
 end
 function E.cancel()
     if E.confirm then P.CancelDeletes() end
@@ -259,6 +342,8 @@ end
 function E.select(id)
     if not E.guardForm() then return end
     if E.confirm then P.CancelDeletes() end
+    if E.graphContext then E.closeGraph() end
+    E.resource=nil
     E.id,E.component,E.menu,E.confirm,E.draft=id,nil,nil,nil,nil
     local obj=E.idx.objects[id]
     while obj do
@@ -298,6 +383,8 @@ function E.close(combat)
     if not E.open then return "Play" end
     E.pendingInputs,E.layoutDirty=nil,nil
     E.hideOptions()
+    E.solo,E.resource,E.back=nil,nil,nil
+    R.Isolate(nil)
     E.leaveTemplate()
     E.closeGraph()
     E.moving,E.waitShift=nil,nil

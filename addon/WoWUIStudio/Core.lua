@@ -17,7 +17,7 @@ SlashCmdList.WOWUISTUDIO = function(message)
     local client, build = GetBuildInfo()
     log("клиент " .. client .. " (" .. build .. ")" ..
         ", инициализация " .. (studio.ready and "завершена" or "ожидается") ..
-        ", кнопка " .. (studio.button and "создана" or "отсутствует") ..
+        ", кнопка " .. (studio.hunterEnabled and "создана" or "отсутствует") ..
         ", SavedVariables " .. (type(WoWUIStudioDB) == "table" and "есть" or "нет") ..
         ", Combat Lockdown " .. (InCombatLockdown() and "да" or "нет"))
 end
@@ -31,7 +31,7 @@ events:SetScript("OnEvent", function(self, event, unit)
         if InCombatLockdown() then return end
         local ok, err = studio.Storage.Load()
         studio.RestoreDemo()
-        studio.CreateButton()
+        studio.SetHunterExample(type(WoWUIStudioDB)=="table" and WoWUIStudioDB.hunterExample==true, self)
         studio.ready = true
         self:UnregisterEvent("PLAYER_LOGIN")
         self:RegisterEvent("DISPLAY_SIZE_CHANGED")
@@ -40,8 +40,6 @@ events:SetScript("OnEvent", function(self, event, unit)
             if studio.ready and not InCombatLockdown() then studio.Runtime.Relayout() end
         end)
         self:RegisterEvent("PLAYER_REGEN_DISABLED")
-        self:RegisterEvent("PLAYER_TARGET_CHANGED")
-        self:RegisterEvent("UNIT_AURA")
         self:RegisterEvent("SPELLS_CHANGED")
         self:RegisterEvent("PLAYER_ENTERING_WORLD")
         log(ok and "инициализация завершена. /wuis" or ("Runtime: " .. err))
@@ -54,6 +52,7 @@ events:SetScript("OnEvent", function(self, event, unit)
     if event=="PLAYER_REGEN_ENABLED" then studio.Bindings.Restore() end
     studio.Dialogs.Event(event)
     if studio.Editor then studio.Editor.event(event) end
+    if not studio.hunterEnabled then return end
     if event == "PLAYER_REGEN_DISABLED" then
         studio.UpdateIcon(true)
     elseif event == "UNIT_AURA" or event == "PLAYER_TARGET_CHANGED" then

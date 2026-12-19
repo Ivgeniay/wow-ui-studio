@@ -6,7 +6,7 @@ local function info(title) click(E.info,title) end
 local function option(title)
     assert(E.optionsOpen)
     for _,f in ipairs(mock.frames()) do
-        if f.shown and f.run and f.tip==title and f.Parent~=E.info then return f.run() end
+        if f.shown and f.run and f.tip==title and f.Parent==E.menuPanel then return f.run() end
     end
     error("Нет варианта "..title)
 end

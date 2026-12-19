@@ -2,8 +2,20 @@ local w=WoWUIStudio
 local E,P,R=w.Editor,w.Project,w.Runtime
 local button=E.button
 local function nextRow(p) p.y=p.y+28 end
-local function state(entry,active)
-    return (entry.enabled and "+" or "-")..(active and "+" or "-").."  "
+local function state(entry)
+    local scene=E.idx.owner[entry.id] or entry
+    if not R.IsSceneLoaded(scene.id) then
+        if scene.enabled or R.StartError(scene.id) then return "Ошибка запуска",R.StartError(scene.id) or w.Storage.LastError() end
+        return "Сцена выгружена"
+    end
+    if scene==entry then return "Загружена" end
+    if not entry.enabled then return "Отключён" end
+    local parent=E.idx.objects[entry.parentId]
+    while parent do
+        if not parent.enabled then return "Отключён родитель "..parent.name end
+        parent=E.idx.objects[parent.parentId]
+    end
+    return "Активен"
 end
 local hints={root="В корень",child="Внутрь",before="Перед",after="После"}
 local function clearMark(d)
@@ -104,7 +116,15 @@ end
 
 function E.hierarchy(p)
     p.rows={}
-    button(p,5,234,"Флаги   •   локально / работает")
+    local search=E.box(p,5,157,E.filter or "")
+    local function find()
+        E.filter=search:GetText()
+        E.treeRev=nil
+        E.refresh()
+        p.scroll:SetVerticalScroll(0)
+    end
+    button(p,166,73,"Поиск",find)
+    search:SetScript("OnEnterPressed",find)
     nextRow(p)
     local children={}
     for _,scene in ipairs(E.data.scenes) do
@@ -115,7 +135,18 @@ function E.hierarchy(p)
         end
     end
     E.children=children
+    local matches={}
+    local function match(entry)
+        local found=E.lower(entry.name.." "..entry.id):find(E.lower(E.filter or ""),1,true)
+        for _,child in ipairs(children[entry.id] or {}) do
+            if match(child) then found=true end
+        end
+        matches[entry.id]=found
+        return found
+    end
+    for _,scene in ipairs(E.data.scenes) do match(scene) end
     local function row(entry,depth)
+        if not matches[entry.id] then return end
         local id=entry.id
         local x=5+math.min(depth,6)*12
         if children[id] then
@@ -125,19 +156,30 @@ function E.hierarchy(p)
                 E.cancel()
             end)
         end
-        local obj=R.GetObject(id)
-        local active=R.IsSceneLoaded(id) or (obj and obj.active)
-        local name=(depth==0 and "|cff78dfff" or "")..entry.name
-        local b=button(p,x+25,214-x,state(entry,active)..name,down,id==E.id)
-        b.entryId,b.rowX,b.rowY=id,x+25,p.y
+        local reason,detail=state(entry)
+        local active=reason=="Активен" or reason=="Загружена"
+        x=x+25
+        if depth>0 then
+            local check=button(p,x,31,entry.enabled and "[x]" or "[ ]",function()
+                local scene=E.idx.owner[id]
+                if not scene.marker and scene.id~="wuis-smoke" then E.change(P.SetObjectEnabled,false,id,not entry.enabled) end
+            end)
+            check.tip=reason
+            x=x+34
+        end
+        local tag=depth==0 and (active and " • загр." or detail and " • ошибка" or " • выгруж.") or active and "" or " • выкл."
+        local b=button(p,x,239-x,entry.name..tag,down,id==E.id)
+        if id~=E.id then E.tint(b,unpack(depth==0 and E.style.header or E.style.panel)) end
+        if not active and id~=E.id then b.text:SetTextColor(unpack(E.style.muted)) end
+        b.entryId,b.rowX,b.rowY=id,x,p.y
         p.rows[#p.rows+1]=b
         b.run=nil
         b:SetScript("OnClick",nil)
         b:SetScript("OnMouseDown",down)
         b:SetScript("OnMouseUp",up)
-        b.tip=entry.name.." • "..id
+        b.tip=entry.name.." • "..id.." / "..reason..(detail and " / "..detail or "")
         nextRow(p)
-        if not E.fold[id] then
+        if not E.fold[id] or (E.filter or "")~="" then
             for _,child in ipairs(children[id] or {}) do row(child,depth+1) end
         end
     end
@@ -260,6 +302,7 @@ local function review(p,entry,plan)
 end
 
 function E.inspect(p)
+    if E.resource then return E.resourceInspector(p,E.resource) end
     if E.returnDelete then
         local id=E.returnDelete
         line(p,"Пересчитать удаление",function()
@@ -273,7 +316,9 @@ function E.inspect(p)
     if not s then return line(p,"Выберите строку или нажмите + Сцена") end
     local entry=o or s
     local loaded=R.IsSceneLoaded(s.id)
-    line(p,(o and "Объект" or "Сцена").." • "..id..(E.locked and " • служебная" or ""))
+    local reason,detail=state(entry)
+    line(p,entry.name.." • "..reason,function() E.details(detail or id) end)
+    if detail then line(p,"Подробнее • ошибка запуска",function() E.details(detail) end) end
     if E.confirm then
         E.escape:Show()
         if not E.template then return review(p,entry,E.confirm) end
@@ -297,6 +342,18 @@ function E.inspect(p)
         if o then for _,c in ipairs(o.components) do line(p,c.type) end end
         return
     end
+    if not o and s.statsLab then
+        local changes=P.StatisticsTitles(E.data,id)
+        if #changes>0 then
+            line(p,"Заголовки • предварительный просмотр",function() E.menu="titles" E.refresh() end)
+            if E.menu=="titles" then
+                local revision=E.rev
+                for _,patch in ipairs(changes) do line(p,patch.graph.." / убрать префикс • "..patch.title) end
+                line(p,"Исправить заголовки",function() E.change(P.RepairStatisticsTitles,false,id,revision) end)
+                line(p,"Отмена",E.cancel)
+            end
+        end
+    end
     if not o and E.sceneVariables(p) then return end
     if E.menu=="parent" then
         line(p,"Отмена",E.cancel)
@@ -309,21 +366,21 @@ function E.inspect(p)
     end
     local name=E.box(p,5,206,entry.name)
     local function rename() E.change(P.Rename,false,id,name:GetText()) end
-    name:SetScript("OnEnterPressed",rename)
+    E.simple(name,rename)
     button(p,214,107,"Имя • ОК",rename)
     nextRow(p)
     if o then
-        local active=R.GetObject(id)
-        line(p,(o.enabled and "[x]" or "[ ]").." Включён • "..(active and active.active and "работает" or "неактивен"),
+        line(p,(o.enabled and "[x]" or "[ ]").." Включён • "..reason,
             function() E.change(P.SetObjectEnabled,false,id,not o.enabled) end)
         local parent=E.idx.objects[o.parentId]
         line(p,"Родитель • "..(parent and parent.name.." "..parent.id or "корень"),function()
             E.menu="parent" E.refresh(true) E.escape:Show()
         end)
     end
+    if o then E.components(p,o) end
+    if not E.template then E.resources(p,o) end
+    p.y=p.y+12
     line(p,"|cffffab96Удалить "..(o and "объект" or "сцену"),function()
         if E.template then E.confirm=id E.refresh(true) else E.requestDelete(id) end
     end)
-    if o then E.components(p,o) end
-    if not E.template then E.resources(p,o) end
 end

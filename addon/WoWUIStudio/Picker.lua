@@ -42,6 +42,7 @@ function E.liveUpdate()
     if E.tool and E.tool.refresh then E.tool.refresh() end
 end
 function E.closeTool()
+    E.hideOptions()
     E.blur()
     E.tool=nil
     E.resetPanel(E.toolbox)
@@ -81,21 +82,18 @@ end
 local function dropdown(t,title,value,options,choose)
     local p=E.toolbox
     button(p,5,100,title)
-    button(p,109,212,tostring(value or "Выбрать").."  >",function()
-        t.menu=t.menu~=title and title or nil
-        redraw(t)
-    end,true)
-    p.y=p.y+28
-    if t.menu==title then
-        for _,option in ipairs(options) do
-            line(p,option,function()
-                for _,read in ipairs(t.readers) do read() end
-                t.menu=nil
-                choose(option)
-                draw(t)
-            end,option==value)
-        end
+    local items,b={},nil
+    for _,v in ipairs(options) do items[#items+1]={v,tostring(v)} end
+    local function show()
+        E.dropdown(b,items,value,function(option)
+            for _,read in ipairs(t.readers) do read() end
+            choose(option)
+            draw(t)
+        end)
     end
+    b=button(p,109,212,tostring(value or "Выбрать").."  >",show,true)
+    p.y=p.y+28
+    if t.menu==title then t.menu=nil t.show=show end
 end
 local function assets(t,p)
     dropdown(t,"Каталог",A.categories[t.group],A.categories,function(option)
@@ -142,7 +140,7 @@ end
 local function binding(t,p)
     local c,key,b=t.c,t.key,t.binding
     local field=w.Components.GetType(c.type).fields[key]
-    line(p,c.type.." • "..key.." • "..field.type)
+    line(p,c.type.." • "..key.." • "..field.type.." / Черновик")
     line(p,"Резерв • "..B.Describe(c.properties[key]))
     local state=button(p,5,316,"")
     p.y=p.y+28
@@ -190,6 +188,7 @@ local function binding(t,p)
             p.y=p.y+28
         end
     end
+    line(p,"Преобразование • черновик")
     local conv=b.converter
     dropdown(t,"Формат",conv.type,B.Options(d.type,field.type),function(v)
         if v~=conv.type then b.converter=B.Default(v) end
@@ -197,9 +196,11 @@ local function binding(t,p)
     for _,name in ipairs({"precision","prefix","suffix","threshold","yes","no"}) do
         local v=conv[name]
         if type(v)=="table" then
-            line(p,name.." • R G B A")
-            for i=1,4 do input(t,v,i,5+(i-1)*80,76) end
-            p.y=p.y+28
+            E.colorFields(p,name,function(i,x,width)
+                local box=input(t,v,i,x,width)
+                box:SetScript("OnTextChanged",function(field) field.previewColor() end)
+                return box
+            end)
         elseif v~=nil then
             button(p,5,121,name)
             input(t,conv,name,129,192)
@@ -216,6 +217,7 @@ end
 draw=function(t)
     E.blur()
     local p=E.toolbox
+    local offset=p.scroll:GetVerticalScroll()
     E.resetPanel(p)
     t.readers={}
     line(p,"Отмена",E.closeTool)
@@ -223,15 +225,16 @@ draw=function(t)
     if p.y>510 then line(p,"Отмена",E.closeTool) end
     p:SetHeight(p.y+6)
     p.scroll:UpdateScrollChildRect()
-    p.scroll:SetVerticalScroll(0)
+    p.scroll:SetVerticalScroll(math.min(offset,p.scroll:GetVerticalScrollRange()))
     E.escape:Show()
+    if t.show then local show=t.show t.show=nil show() end
 end
 function E.openTool(c,key,choose)
     local t={c=c,choose=choose,key=key,query="",category="Все",group=1,page=1}
     if key then
         local b=type(c.bindings)=="table" and c.bindings[key]
         if B.Validate(c.type,key,b) then t.binding=w.Model.copy(b)
-        else t.binding={} t.menu="Источник" end
+        else t.binding={} end
     end
     E.tool=t
     E.arrange()

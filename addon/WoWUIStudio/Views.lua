@@ -23,7 +23,7 @@ local function reserve(v,plan,count)
         for _,o in ipairs(plan.order) do
             local parent=objects[o.parentId]
             if o.enabled and (not o.parentId or parent) then
-                local owner={slot=plan.managed[o.id],shapeCap=plan.shapeCap,viewId=v.owner.id}
+                local owner={groupAlpha=o.groupAlpha,slot=plan.managed[o.id],shapeCap=plan.shapeCap,viewId=v.owner.id}
                 objects[o.id]=owner
                 if not parent then
                     parent={frame=v.clip.content,rect=v.owner.rect}
@@ -44,7 +44,7 @@ local function reserve(v,plan,count)
                 end
             end
         end
-        if slot.root then slot.root.frame:SetAlpha(0) end
+        if slot.root then slot.root.slotHidden=true w.UpdateAlpha(slot.root) end
     end
 end
 local function effective(c,context)
@@ -98,7 +98,7 @@ local function render(v)
             if next(changed) then a.apply(a.view,p,changed) end
             a.last=ctx and p or nil
         end
-        if slot.root then slot.root.frame:SetAlpha(ctx and 1 or 0) end
+        if slot.root then slot.root.slotHidden=not ctx w.UpdateAlpha(slot.root) end
     end
     v.clip.label:SetText(n>cap and (v.offset+1).."-"..(v.offset+cap).."/"..n or "")
     v.draws=v.draws+1
@@ -202,6 +202,7 @@ local function prepare(v,idx)
             clip.label:SetPoint("BOTTOMRIGHT",clip,"BOTTOMRIGHT",-2,2)
         end
         v.clip=clip
+        clip:SetAlpha(v.owner.passAlpha or 1)
         clip.content:SetWidth(r.extentX/r.native)
         clip.content:SetHeight(r.extentY/r.native)
         reserve(v,plan,count)

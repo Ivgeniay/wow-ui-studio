@@ -80,6 +80,7 @@ assert(mock.boot())
 local w=WoWUIStudio
 local P,R,E=w.Project,w.Runtime,w.Editor
 local function click(panel,title)
+    if E.optionsOpen then panel=E.menuPanel end
     for _,b in ipairs(panel.pools.Button) do
         if b.shown and b.text.Text==title and (b.run or b.scripts.OnMouseDown) then
             if b.scripts.OnClick then b.scripts.OnClick(b)
@@ -115,7 +116,7 @@ assert(P.SetObjectEnabled(root,false) and not R.GetObject(child).active)
 assert(P.SetObjectEnabled(root,true))
 E.select("unknown")
 assert(not E.id)
-click(E.tree,"++  Объект")
+click(E.tree,"Объект")
 assert(E.id==root)
 info("+ Transform")
 local db=WoWUIStudioDB.project
@@ -154,7 +155,7 @@ for _,key in ipairs({"Texture","Text","Button","SecureAction","ProgressBar","Coo
     if key=="Texture" then box(2,"3044") info("Spell ID →")
     elseif key=="Text" then E.info.pools.Multi[1]:SetText("Тест\nСтрока")
     elseif key=="Button" then info("[x] ЛКМ")
-    elseif key=="SecureAction" then info("none  >") box(2,"3044")
+    elseif key=="SecureAction" then info("none  >") info("spell") box(2,"3044")
     elseif key=="ProgressBar" then box(2,"200") box(3,"300") box(4,"210")
     elseif key=="Cooldown" then box(2,"3044")
     else box(2,"F9") info("Применить") assert(E.draft) box(2,"F8") end
@@ -380,13 +381,13 @@ local function workspace()
     E.select(root)
     move(windows.tree.resize,42,-200)
     move(windows.tree.grip,70,12)
-    assert(near(E.layout.tree.width,286) and near(E.layout.tree.x,70) and near(E.layout.tree.y,108))
+    assert(near(E.layout.tree.width,286) and near(E.layout.tree.x,70) and near(E.layout.tree.y,52))
     assert(windows.tree:GetFrameLevel()>windows.bar:GetFrameLevel())
     move(windows.info.resize,60,-120)
-    assert(near(E.info:GetWidth(),386) and near(E.layout.info.height,vh-224))
+    assert(near(E.info:GetWidth(),386) and near(E.layout.info.height,vh-168))
     move(windows.info.grip,-120,0)
     move(windows.bar.grip,-2000,3000)
-    assert(E.layout.bar.x==0 and E.layout.bar.y==vh-90)
+    assert(E.layout.bar.x==0 and E.layout.bar.y==vh-34)
     click(bar,"Иерархия")
     assert(db.editorWorkspace.tree.hidden and not windows.tree.shown)
     assert(E.close() and E.toggle())
@@ -409,6 +410,7 @@ local function workspace()
     E.loadWorkspace()
     assert(windows.tree.shown)
     mouse(windows.info.resize,"Down")
+    click(bar,"Вид  >")
     click(bar,"Сбросить расположение")
     assert(not E.moving and E.layout.info.width==326)
     start(root,child)
@@ -657,7 +659,18 @@ local function tools()
     tool("Все  >")
     tool("Юнит")
     tool("Unit.Health.Current")
+    local y,rev=p.y,P.Revision()
     tool("player  >")
+    assert(E.optionsOpen and p.y==y)
+    local clip=E.menuPanel.scroll
+    assert(clip.Height<=232 and clip.Point=="TOPLEFT")
+    clip.Parent.scripts.OnMouseDown(clip.Parent)
+    assert(not E.optionsOpen and P.Revision()==rev)
+    local top=m.GetTop
+    function m:GetTop() return 35 end
+    tool("player  >")
+    assert(clip.Point=="BOTTOMLEFT" and p.y==y)
+    m.GetTop=top
     tool("target")
     tool("Применить связь")
     assert(E.idx.components[ids.ProgressBar].bindings.value.params.unit=="target")
@@ -666,6 +679,7 @@ local function tools()
     info("+ Text")
     local rev=P.Revision()
     info("+ Связь • text")
+    tool("Выбрать  >")
     tool("Spell.Cooldown.Remaining")
     local id=p.pools.EditBox[2]
     focus(id,"x",0,1)
@@ -847,6 +861,7 @@ do
     radius:SetText("40")
     radius.scripts.OnEscapePressed(radius)
     assert(E.idx.components[mask].properties.radius==12)
+    info("Ещё  >")
     info("Удалить")
     info("Удалить Texture вместе с Mask")
     assert(not E.idx.components[texture] and not E.idx.components[mask] and not E.info.maskPreview.shown)
@@ -862,6 +877,60 @@ do
     assert(w.Command("statsdemo create") and E.id==stats)
     local data=P.Get()
     local doc=w.Model.index(data).scenes[stats]
+    local session,list
+    for _,obj in ipairs(doc.objects) do
+        if obj.name=="Session" then session=obj.id end
+        if obj.name=="List" then list=obj.id end
+    end
+    E.select(session)
+    local rev=P.Revision()
+    local name=E.info.pools.EditBox[1]
+    focus(name,"Other",5)
+    name.scripts.OnEscapePressed(name)
+    assert(P.Revision()==rev and name.Text=="Session")
+    info("+ Transform")
+    local axis=E.info.pools.EditBox[2]
+    local old=axis.Text
+    focus(axis,"32",2)
+    axis:ClearFocus()
+    assert(P.Revision()==rev+1 and axis.Text=="32")
+    focus(axis,old,#old)
+    axis.scripts.OnEnterPressed(axis)
+    axis:ClearFocus()
+    assert(P.Revision()==rev+2)
+    rev=P.Revision()
+    for _,key in ipairs({"Урон","Лечение","Предложения воскрешения"}) do
+        click(E.project,key)
+        assert(E.resource.kind=="templates" and E.id==session)
+    end
+    local tid=E.resource.id
+    E.openTemplate(tid)
+    info("К сцене без сохранения")
+    assert(E.id==session and E.resource.id==tid)
+    click(E.project,"Типы")
+    click(E.project,"PlayerStatistics")
+    assert(E.resource.kind=="records")
+    click(E.project,"Графы")
+    click(E.project,"View / Урон")
+    info("Открыть граф")
+    assert(E.graph and not E.graph.error,E.graph.error)
+    click(E.graphUI.side,"Закрыть")
+    info("< К сцене")
+    assert(E.id==session and E.component=="Transform" and rev==P.Revision())
+    E.select(list)
+    info("+ CollectionView")
+    local top=E.info.y
+    click(bar,"Вид  >")
+    assert(E.optionsOpen and E.info.y==top)
+    click(bar,"Изолировать ветку")
+    assert(E.solo==list and target(list) and not target(session))
+    click(bar,"Вид  >")
+    click(bar,"Показать всё")
+    assert(not E.solo and target(session) and rev==P.Revision())
+    click(bar,"Подробнее")
+    assert(E.optionsOpen)
+    click(bar,"Закрыть")
+    assert(not E.optionsOpen)
     for _,o in ipairs(doc.objects) do
         if o.components[2] and o.components[2].type=="Behavior" then
             E.select(o.id)

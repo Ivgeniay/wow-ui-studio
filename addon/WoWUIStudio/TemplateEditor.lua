@@ -1,7 +1,7 @@
 local w=WoWUIStudio
 local E,P,S,T,V=w.Editor,w.Project,w.State,w.Templates,w.Views
 local line,button=E.line,E.button
-local menu,shade,sample
+local sample
 local function section(p,title)
     p.y=p.y+5
     line(p,"|cff76dcff"..title.."|r")
@@ -13,58 +13,7 @@ function E.managed(id)
         for _,c in ipairs(parent.components) do if c.type=="Layout" and c.enabled then return true end end
     end
 end
-function E.hideOptions()
-    if shade then shade:Hide() E.resetPanel(menu) end
-    E.optionsOpen=nil
-end
-local function options(anchor,items,current,choose)
-    E.hideOptions()
-    if not shade then
-        shade=CreateFrame("Frame",nil,E.root)
-        shade:SetAllPoints(UIParent)
-        shade:SetFrameStrata("TOOLTIP")
-        shade:EnableMouse(true)
-        shade:SetScript("OnMouseDown",E.hideOptions)
-        local clip=CreateFrame("ScrollFrame",nil,shade)
-        clip:SetWidth(326)
-        clip:EnableMouse(true)
-        clip:EnableMouseWheel(true)
-        clip:SetScript("OnMouseWheel",function(f,d)
-            f:SetVerticalScroll(math.max(0,math.min(f:GetVerticalScrollRange(),f:GetVerticalScroll()-d*56)))
-        end)
-        menu=CreateFrame("Frame",nil,clip)
-        menu:SetWidth(326)
-        menu.pools,menu.y,menu.scroll,menu.window={},5,clip,"info"
-        clip:SetScrollChild(menu)
-        E.tint(menu,.025,.04,.08)
-    end
-    for _,pair in ipairs(items) do
-        line(menu,pair[2],function()
-            E.hideOptions()
-            choose(pair[1])
-        end,pair[1]==current)
-    end
-    local clip=menu.scroll
-    menu:SetHeight(menu.y+4)
-    clip:SetHeight(math.min(232,menu.y+4))
-    clip:ClearAllPoints()
-    clip:SetPoint("TOPLEFT",anchor,"BOTTOMLEFT",0,-1)
-    if clip.SetClampedToScreen then clip:SetClampedToScreen(true) end
-    shade:Show()
-    clip:UpdateScrollChildRect()
-    clip:SetVerticalScroll(0)
-    E.optionsOpen=true
-    E.escape:Show()
-end
-local function selectField(p,title,list,value,set)
-    local label="—"
-    for _,pair in ipairs(list) do if pair[1]==value then label=pair[2] end end
-    local b
-    b=button(p,5,316,title.." • "..label.."  >",function() options(b,list,value,set) end,true)
-    b.layoutSelector=E.renderLayout
-    p.y=p.y+28
-end
-E.selectField=selectField
+local selectField=E.selectField
 local function input(p,title,value)
     button(p,5,121,title)
     local box=E.box(p,129,192,value)
@@ -117,9 +66,13 @@ local function open(id)
     end
     local ok,err=w.Storage.ShowDraft(t)
     if not ok then return E.note(err) end
+    E.back={scroll=E.info.scroll:GetVerticalScroll(),component=E.component,resource=E.resource,
+        tree=E.tree.scroll:GetVerticalScroll(),project=E.project.scroll:GetVerticalScroll(),filter=E.filter}
+    E.filter=nil
     E.previous,E.template,E.treeRev=E.id,t,nil
     E.select(T.plan(E.data,t).root.id)
 end
+E.openTemplate=open
 local function preview(n)
     if not sample then
         sample=CreateFrame("Frame",nil,E.layer)
@@ -145,41 +98,43 @@ function E.templateHeader(p)
     if not E.object then return true end
 end
 function E.resources(p,o)
-    section(p,"Шаблоны")
-    if o then
-        line(p,"Создать шаблон из ветки",function()
-            E.menu="template"
-            E.refresh()
-            p.scroll:SetVerticalScroll(p.scroll:GetVerticalScrollRange())
-        end)
-        if E.menu=="template" then
-            local items={}
-            for _,kind in ipairs({"String","Number","Boolean"}) do items[#items+1]={kind,kind} end
-            for _,records in ipairs({E.data.records,S.builtins}) do
-                for _,id in ipairs(S.Keys(records)) do items[#items+1]={id,records[id].name} end
-            end
-            local name=input(p,"Имя",o.name)
-            local function create(kind)
-                local id,err=P.Template("create",o.id,name:GetText(),kind)
-                if not id then return E.note(err) end
-                open(id)
-            end
-            selectField(p,"Тип → создать",items,nil,create)
-            name:SetScript("OnEnterPressed",function() E.note("Выберите тип элемента") end)
-            line(p,"Отмена",E.cancel)
+    if not o or not pcall(T.plan,E.data,T.branch(E.idx,o.id,o.name,"String")) then return end
+    line(p,"Создать шаблон из ветки",function()
+        E.menu="template"
+        E.refresh()
+        p.scroll:SetVerticalScroll(p.scroll:GetVerticalScrollRange())
+    end)
+    if E.menu=="template" then
+        local items={}
+        for _,kind in ipairs({"String","Number","Boolean"}) do items[#items+1]={kind,kind} end
+        for _,records in ipairs({E.data.records,S.builtins}) do
+            for _,id in ipairs(S.Keys(records)) do items[#items+1]={id,records[id].name} end
         end
+        local name=input(p,"Имя",o.name)
+        local function create(kind)
+            local id,err=P.Template("create",o.id,name:GetText(),kind)
+            if not id then return E.note(err) end
+            open(id)
+        end
+        selectField(p,"Тип → создать",items,nil,create)
+        name:SetScript("OnEnterPressed",function() E.note("Выберите тип элемента") end)
+        line(p,"Отмена",E.cancel)
     end
-    for _,id in ipairs(S.Keys(E.data.templates)) do
-        local t=E.data.templates[id]
-        line(p,t.name.." • "..S.Label(E.data,t.itemType).." / "..id,function() open(id) end,true)
-        local name=input(p,"Имя",t.name)
-        local function rename() E.change(P.Template,false,"rename",id,name:GetText()) end
-        name:SetScript("OnEnterPressed",rename)
-        button(p,5,100,"Изменить",rename)
-        button(p,109,104,"Копия",function() E.change(P.Template,false,"duplicate",id) end)
-        button(p,217,104,"Удалить",function() E.change(P.Template,false,"delete",id) end)
+end
+function E.templateProperties(p,id)
+    local t=E.data.templates[id]
+    line(p,t.name.." • "..S.Label(E.data,t.itemType).." / "..id,function() open(id) end,true)
+    local name=input(p,"Имя",t.name)
+    local function rename() E.change(P.Template,false,"rename",id,name:GetText()) end
+    E.simple(name,rename)
+    button(p,5,100,"Изменить",rename)
+    button(p,109,104,"Копия",function() E.change(P.Template,false,"duplicate",id) end)
+    button(p,217,104,"Удалить",function() E.resource.confirm=true E.refresh() end)
+    if E.resource.confirm then
         p.y=p.y+28
+        line(p,"Подтвердить удаление",function() E.change(P.Template,false,"delete",id) end)
     end
+    p.y=p.y+28
 end
 function E.layoutForm(p,c)
     E.renderLayout=true
@@ -194,7 +149,7 @@ function E.layoutForm(p,c)
         selectField(p,fields[key].label,items,d[key],function(value)
             collect()
             d[key]=value
-            if key=="templateId" then d.variable,d.key="","Index" end
+            if key=="templateId" and not E.data.templates[c.properties.templateId] then d.variable,d.key="","Index" end
             E.refresh()
         end)
     end
@@ -203,11 +158,13 @@ function E.layoutForm(p,c)
         local templates={}
         for _,id in ipairs(S.Keys(E.data.templates)) do
             local t=E.data.templates[id]
-            table.insert(templates,{id,t.name.." / "..id})
+            local current=E.data.templates[c.properties.templateId]
+            if not current or current.itemType==t.itemType then table.insert(templates,{id,t.name.." / "..id}) end
         end
         pick("templateId",templates)
         local t=E.data.templates[d.templateId]
         if t then
+            E.usage(p,"templates",t.id)
             line(p,"Открыть шаблон",function() open(t.id) end)
             section(p,"Данные • List<"..S.Label(E.data,t.itemType)..">")
             local sources={{"","Граф"}}

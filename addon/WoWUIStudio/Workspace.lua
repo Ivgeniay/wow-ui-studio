@@ -1,6 +1,6 @@
 local E=WoWUIStudio.Editor
-local keys={"tree","info","bar","tool","graph"}
-local minimum={tree=244,info=326,bar=480,tool=326,graph=720}
+local keys={"tree","project","info","bar","tool","graph"}
+local minimum={tree=244,project=244,info=326,bar=480,tool=326,graph=720}
 local function viewport()
     return UIParent:GetWidth(),UIParent:GetHeight(),UIParent:GetEffectiveScale()
 end
@@ -22,11 +22,17 @@ local function layout(saved)
         local v=saved[key]
         local bar=key=="bar"
         if not plain(v) then v={} end
-        local width=bar and 480 or clamp(number(v.width) and v.width or (key=="graph" and 1040 or minimum[key]),minimum[key],math.max(w,minimum[key]))
-        local height=bar and 90 or clamp(number(v.height) and v.height or (key=="tool" and 580 or h-104),key=="graph" and 360 or 150,h)
+        local wide=w>=960
+        local width=bar and (wide and 956 or 480) or clamp(number(v.width) and v.width or (key=="graph" and 1040 or minimum[key]),minimum[key],math.max(w,minimum[key]))
+        local top=wide and 40 or 96
+        -- Split the stock 0.10 tree only. Keep custom window coordinates.
+        if key=="tree" and not saved.project and v.x==0 and v.y==96 and v.height==h-104 then
+            v={width=v.width,hidden=v.hidden}
+        end
+        local height=bar and (wide and 34 or 90) or clamp(number(v.height) and v.height or (key=="tool" and 580 or key=="tree" and (h-top-12)*.68 or key=="project" and (h-top-12)*.32 or h-top-8),key=="graph" and 360 or 150,h)
         local scale=math.min(1,w/width,h/height)
-        local x=key=="tree" and 0 or (bar or key=="tool") and (w-width)/2 or w-width
-        local y=bar and 0 or 96
+        local x=(key=="tree" or key=="project") and 0 or (bar or key=="tool") and (w-width)/2 or w-width
+        local y=bar and 0 or key=="project" and h-height-8 or top
         t[key]={width=width,height=height,hidden=not bar and key~="tool" and key~="graph" and v.hidden==true,
             x=clamp(number(v.x) and v.x or x,0,w-width*scale),
             y=clamp(number(v.y) and v.y or y,0,h-height*scale)}
@@ -46,7 +52,7 @@ function E.raise(key)
     end
     table.sort(others,function(a,b) return a:GetFrameLevel()<b:GetFrameLevel() end)
     for i,f in ipairs(others) do f:SetFrameLevel(10+20*(i-1)) end
-    E.windows[key]:SetFrameLevel(90)
+    E.windows[key]:SetFrameLevel(110)
 end
 local function place(key)
     local f,v=E.windows[key],E.layout[key]
@@ -56,6 +62,17 @@ local function place(key)
     f:SetPoint("TOPLEFT",UIParent,"TOPLEFT",v.x/scale,-v.y/scale)
     f:SetWidth(v.width)
     f:SetHeight(v.height)
+    if key=="bar" then
+        for _,b in ipairs(f.pools.Button) do
+            if b.homeY>3 then
+                b:ClearAllPoints()
+                if v.width>480 then
+                    if b.homeY==32 then b:SetPoint("TOPLEFT",f,"TOPLEFT",b.homeX+476,-3)
+                    else b:SetPoint("BOTTOMLEFT",UIParent,"BOTTOM",b.homeX-240,4) end
+                else b:SetPoint("TOPLEFT",f,"TOPLEFT",b.homeX,-b.homeY) end
+            end
+        end
+    end
     if f.panel then
         local p=f.panel
         local width=key=="graph" and 326 or v.width
@@ -87,6 +104,7 @@ function E.workspaceUpdate()
     local w,h,s=viewport()
     local d=E.moving
     if w~=E.vw or h~=E.vh or s~=E.vs then
+        E.hideOptions()
         WoWUIStudio.Runtime.Relayout()
         if E.showSize then
             local g=WoWUIStudio.Runtime.Geometry(E.id)
@@ -142,7 +160,7 @@ local function grip(f,key,title,resize)
         g:SetPoint("TOPLEFT",f,"TOPLEFT")
         if key=="bar" then g:SetWidth(100) else g:SetPoint("TOPRIGHT",f,"TOPRIGHT") end
     end
-    E.tint(g,.08,.28,.36)
+    E.tint(g,unpack(resize and E.style.command or E.style.header))
     local label=g:CreateFontString(nil,"OVERLAY","GameFontHighlight")
     label:SetAllPoints(g)
     label:SetText(title)
@@ -154,7 +172,7 @@ function E.window(root,key,title)
     f.window=key
     f:EnableMouse(true)
     f:SetScript("OnMouseDown",function() E.raise(key) end)
-    E.tint(f,.04,.065,.1,.98)
+    E.tint(f,unpack(E.style.panel))
     f.grip=grip(f,key,title)
     if key~="bar" then f.resize=grip(f,key,"//",true) end
     return f
@@ -173,6 +191,7 @@ function E.resetUI()
     local message="Компоновка редактора сброшена. Пользовательские сцены не затронуты."
     if E.open and not InCombatLockdown() then
         E.moving=nil
+        E.solo,E.resource,E.back,E.filter,E.treeRev=nil,nil,nil,nil,nil
         E.leaveTemplate()
         E.cancel()
         E.loadWorkspace()

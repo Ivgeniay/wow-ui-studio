@@ -17,7 +17,7 @@ local function message(s)
     v.notice=tostring(s)
     if v.status then
         v.status.tip=v.notice
-        v.status.text:SetText(v.notice)
+        v.status.text:SetText(E.summary(v.notice,v.error))
     end
 end
 local function open(id,behavior)
@@ -29,10 +29,12 @@ local function open(id,behavior)
     E.raise("graph")
     redraw()
 end
+E.openGraph=open
 function E.closeGraph()
     if not E.graph then return end
     E.blur()
     E.graph=nil
+    if E.graphContext then E.id,E.graphContext=E.graphContext.id,nil end
     for _,card in ipairs(nodes) do
         card.record=nil
         for _,b in ipairs(card.pools.Button) do b.node,b.port=nil,nil end
@@ -62,7 +64,7 @@ function E.behavior(p,c)
     local function assign(key)
         E.change(P.SetComponentProperties,false,c.id,{graphId=key})
     end
-    if g then line(p,"Открыть граф",function() open(id,c.id) end,true) end
+    if g then E.usage(p,"graphs",id) line(p,"Открыть граф",function() open(id,c.id) end,true) end
     if id~="" then line(p,"Снять граф",function() assign("") end) end
     local name=E.box(p,5,316,"Graph")
     p.y=p.y+28
@@ -76,12 +78,11 @@ function E.behavior(p,c)
     end
     name:SetScript("OnEnterPressed",create)
     line(p,"Создать и назначить",create,true)
+    local items={}
     for _,key in ipairs(keys(E.data.graphs)) do
-        local title=E.data.graphs[key].name.." • "..key
-        button(p,5,218,title,function() open(key,c.id) end,key==id)
-        button(p,226,95,"Назначить",function() assign(key) end)
-        p.y=p.y+28
+        items[#items+1]={key,E.data.graphs[key].name.." • "..key}
     end
+    if #items>0 then E.selectField(p,"Назначить",items,id,assign) end
 end
 local function cursor()
     local x,y=GetCursorPosition()
@@ -171,7 +172,7 @@ local function inspect(v,n,d)
                 end,true)
                 if v.menu=="target" then
                     option("self","self")
-                    for _,obj in ipairs(E.scene.objects) do
+                    for _,obj in ipairs(E.scene and E.scene.objects or {}) do
                         for _,c in ipairs(obj.components) do
                             if c.type==f.component then option(obj.name.." • "..obj.id.." / "..c.id,c.id) end
                         end
@@ -179,7 +180,7 @@ local function inspect(v,n,d)
                     local box=E.box(side,5,200,"")
                     local function pick()
                         local obj=E.idx.objects[box:GetText()]
-                        if obj and E.idx.owner[obj.id].id==E.scene.id then
+                        if obj and E.scene and E.idx.owner[obj.id].id==E.scene.id then
                             for _,c in ipairs(obj.components) do if c.type==f.component then return change(c.id) end end
                         end
                         message("Нужен объект с "..f.component.." из этой сцены")
@@ -237,7 +238,9 @@ redraw=function()
     side.y=side.y+28
     local ok,err=pcall(w.GraphRuntime.Check,E.idx,E.idx.objects[E.id],v.g)
     v.error=not ok and tostring(err) or nil
-    v.status=button(side,5,316,"",function() DEFAULT_CHAT_FRAME:AddMessage(v.status.tip) end)
+    local function details() E.details(v.g.name.." / "..tostring(v.selection or v.id).."\n"..v.status.tip) end
+    v.status=button(side,5,208,"",details)
+    button(side,217,104,"Подробнее",details)
     side.y=side.y+28
     message(v.notice or v.error or "Ready • "..v.g.name)
     if v.error then E.tint(v.status,.5,.15,.13) end

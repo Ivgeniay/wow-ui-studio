@@ -14,6 +14,7 @@ local function fields(shape)
     end
     f.method=field("Метод","Auto",{optional=true,enum={"Auto","Strips"}})
     if shape then
+        f.passAlpha=field("Передавать альфу детям",false,{optional=true})
         f.fillColor=field("Заливка",{.08,.32,.5,1},{type="color"})
         f.stroke=field("Толщина",0,{min=0,max=1000000})
         f.strokeColor=field("Обводка",{1,1,1,1},{type="color"})
@@ -78,6 +79,7 @@ local function position(v,f,x,y,width,height,n)
 end
 local function tint(output,color)
     output.color=color
+    if output.props.passAlpha then w.PassAlpha(output.owner,color[4]) end
     local group=output.group
     if group then
         for i=1,group.used do
@@ -231,8 +233,10 @@ local function create(ctx,c)
     function instance:OnEnable()
         o[c.type],live[out]=out,true
         draw(out)
+        if p.passAlpha then w.PassAlpha(o,out.color[4]) end
     end
     function instance:OnDisable()
+        if p.passAlpha then w.PassAlpha(o,1) end
         stop(out)
         o[c.type],live[out]=nil,nil
         if out.mask and o.image and o.image.enabled then o.image.view:Show() end

@@ -102,6 +102,10 @@ function M.index(project, legacyVersion)
     end
     for _, scene in array(project.scenes) do
         record(scene, index.scenes)
+        for _,o in ipairs(scene.objects) do
+            local a=o.groupAlpha
+            assert(a==nil or type(a)=="number" and a>=0 and a<=1,"Непрозрачность группы 0-100%")
+        end
         assert(scene.marker == nil or type(scene.marker) == "string", "invalid marker")
         local order, visiting, done = {}, {}, {}
         index.order[scene.id] = order

@@ -42,15 +42,19 @@ local function form(p,c)
             local value=box:GetText()
             target[key]=numeric and tonumber(value) or value
         end
+        return box
     end
     local function choice(title,current,options,set)
         button(p,5,121,title)
-        button(p,129,192,tostring(current).."  >",function()
-            collect()
-            for i,v in ipairs(options) do
-                if current==v then set(options[i%#options+1]) break end
-            end
-            E.refresh()
+        local items,b={},nil
+        for _,value in ipairs(options) do items[#items+1]={value,tostring(value)} end
+        b=button(p,129,192,tostring(current).."  >",function()
+            E.dropdown(b,items,current,function(value)
+                collect()
+                set(value)
+                E.refresh()
+                E.note("Черновик • Применить или Esc")
+            end)
         end,true)
         p.y=p.y+28
     end
@@ -71,13 +75,13 @@ local function form(p,c)
         if draft.mode=="Rounded Rectangle" then
             keys=keys.." separate "..(draft.separate and "TL TR BL BR" or "radius")
         end
-        if not mask then keys=keys.." layer fillColor stroke strokeColor" end
+        if not mask then keys=keys.." layer fillColor passAlpha stroke strokeColor" end
         local function changed()
             for k,v in pairs(draft) do
                 local old=c.properties[k]
                 if type(v)=="table" then
                     for i=1,4 do if v[i]~=old[i] then return true end end
-                elseif old~=v then return true end
+                elseif old~=v and not (old==nil and v==fields[k].default) then return true end
             end
         end
         status=button(p,5,316,changed() and "|cffffbe76Черновик • Применить или Esc" or "Настройки применены")
@@ -103,12 +107,15 @@ local function form(p,c)
         if shape and f.enum then
             -- All shape selectors share the floating template menu above.
         elseif c.type=="Transform" then
-            local title=f.label
-            if key=="sizeDeltaX" and draft.anchorMinX==draft.anchorMaxX then title="Width" end
-            if key=="sizeDeltaY" and draft.anchorMinY==draft.anchorMaxY then title="Height" end
-            button(p,5,121,title)
-            input(draft,key,129,192,false,true)
-            p.y=p.y+28
+            local x=key:sub(-1)=="X"
+            if x then
+                local title=f.label:sub(1,-3)
+                if key=="sizeDeltaX" and draft.anchorMinX==draft.anchorMaxX and draft.anchorMinY==draft.anchorMaxY then title="Размер" end
+                button(p,5,105,title)
+            end
+            button(p,x and 111 or 218,21,x and "|cffeb9a96X" or "|cff9fd5acY")
+            input(draft,key,x and 133 or 240,81,false,true)
+            if not x then p.y=p.y+28 end
         elseif c.type=="Texture" and key=="spellId" then
             button(p,5,121,"Spell ID →",function()
                 collect()
@@ -141,13 +148,7 @@ local function form(p,c)
                 preview(p,prop,v[prop])
             end
         elseif f.type=="color" then
-            button(p,5,250,f.label.." • R G B A")
-            local sample=button(p,258,63,"")
-            local function channel(i) return math.max(0,math.min(1,tonumber(v[i]) or 0)) end
-            E.tint(sample,channel(1),channel(2),channel(3),channel(4))
-            p.y=p.y+28
-            for i=1,4 do input(v,i,5+(i-1)*80,76,false,true) end
-            p.y=p.y+28
+            E.colorFields(p,f.label,function(i,x,width) return input(v,i,x,width,false,true) end)
         elseif key=="text" then
             line(p,f.label)
             input(draft,key,5,316,true)
@@ -163,6 +164,15 @@ local function form(p,c)
         end
     end
     if c.type=="Transform" then
+        local group=E.object.groupAlpha or 1
+        button(p,5,170,"Группа • %")
+        local opacity=E.box(p,179,142,group*100)
+        p.y=p.y+28
+        E.simple(opacity,function()
+            local value=tonumber(opacity:GetText())
+            if not value or value<0 or value>100 then return E.note("Введите 0–100 • было "..group*100) end
+            E.change(P.SetGroupAlpha,false,E.id,value/100)
+        end)
         local g=R.Geometry(E.id)
         if g then
             local size=button(p,5,316,"")
@@ -214,11 +224,32 @@ local function form(p,c)
         end
         if c.type=="Mask" then line(p,"Только Texture • дети не обрезаются") end
         for _,box in ipairs(inputs) do
-            box:SetScript("OnTextChanged",function()
+            box:SetScript("OnTextChanged",function(field)
+                if field.previewColor then field.previewColor() end
                 status.text:SetText("|cffffbe76Черновик • Enter / Esc")
                 E.escape:Show()
             end)
         end
+    end
+    if c.type=="Shape" or c.type=="Transform" then
+        local inherited,o=1,E.object
+        local interactive=false
+        while o do
+            inherited=inherited*(o.groupAlpha or 1)
+            for _,part in ipairs(o.components) do
+                if o~=E.object and part.enabled and part.type=="Shape" and part.properties.passAlpha then
+                    inherited=inherited*part.properties.fillColor[4]
+                end
+                if part.enabled and (part.type=="Button" or part.type=="SecureAction") then interactive=true end
+            end
+            o=E.idx.objects[o.parentId]
+        end
+        local a=draft.fillColor and tonumber(draft.fillColor[4]) or 1
+        line(p,("Группы и предки %.1f%% • локально %.1f%%"):format(100*inherited,100*a))
+        line(p,("Итог по проекту %.1f%%"):format(100*a*inherited))
+        local native=R.FrameAlpha(E.id)
+        if native then line(p,("Frame • фактически %.1f%%"):format(100*native)) end
+        if interactive and a*inherited<1 then line(p,"Прозрачность не отключает клики") end
     end
     local errorRow=button(p,5,316,"")
     p.y=p.y+28
@@ -237,7 +268,17 @@ local function form(p,c)
         end
         E.change(P.SetComponentProperties,false,c.id,draft)
     end
-    if E.template or shape then for _,box in ipairs(inputs) do E.watchDraft(box,E.apply) end end
+    for _,box in ipairs(inputs) do
+        if E.template or shape then E.watchDraft(box,E.apply) end
+        if not E.template and (c.type=="Transform" or c.type=="Cooldown") then
+            E.simple(box,E.apply)
+        elseif not shape then
+            box:SetScript("OnTextChanged",function(field,user)
+                if field.previewColor then field.previewColor() end
+                if user and not E.peek then E.note("Черновик • Применить или Esc") end
+            end)
+        end
+    end
     button(p,5,155,"Применить",E.apply,true)
     button(p,164,157,"Отмена",E.cancel)
     p.y=p.y+32
@@ -278,13 +319,18 @@ function E.components(p,o)
             button(p,183,65,c.enabled and "[x] Вкл" or "[ ] Выкл",function()
                 E.change(P.SetComponentEnabled,false,c.id,not c.enabled)
             end)
-            if mask and c.type=="Texture" then
-                button(p,251,70,"Удалить",function() E.menu="maskDelete" E.refresh() end)
-            elseif binding and c==secure then
-                button(p,251,70,"Занято").tip="Сначала удалите KeyBinding"
-            else
-                button(p,251,70,"Удалить",function() E.change(P.RemoveComponent,false,c.id) end)
-            end
+            local actions
+            actions=button(p,251,70,"Ещё  >",function()
+                local items={{1,"Копировать ID • "..c.id}}
+                if binding and c==secure then items[2]={2,"Сначала удалите KeyBinding"}
+                else items[2]={3,"Удалить"} end
+                E.dropdown(actions,items,nil,function(key)
+                    if key==1 then E.details(c.id)
+                    elseif key==2 then E.note("Сначала удалите KeyBinding")
+                    elseif mask and c.type=="Texture" then E.menu="maskDelete" E.refresh()
+                    else E.change(P.RemoveComponent,false,c.id) end
+                end)
+            end)
         end
         p.y=p.y+28
         if c.type=="Texture" and E.menu=="maskDelete" then

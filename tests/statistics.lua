@@ -7,6 +7,31 @@ assert(w.Command("statsdemo create"))
 local scene=P.Get().scenes[2]
 if ...=="manual" then return assert(loadfile("tests/statistics_manual.lua"))(P.Get(),scene) end
 for id,g in pairs(P.Get().graphs) do print(g.name,#g.nodes) end
+do
+    assert(#P.StatisticsTitles(P.Get(),scene.id)==0)
+    local before=P.Get()
+    for id,g in pairs(before.graphs) do
+        if g.name:find("^View / ") then
+            local title=g.name:sub(8)
+            assert(g.nodes[13].config.value==title)
+            assert(w.Graph.Configure(id,g.nodes[13].id,{value="◆ "..title}))
+        end
+    end
+    local old=P.Get()
+    local changes=P.StatisticsTitles(old,scene.id)
+    assert(#changes==3 and old.nextId==before.nextId)
+    local one=changes[1]
+    local changed=w.Model.copy(old)
+    changed.graphs[one.graph].nodes[13].config.value="?Урон"
+    assert(#P.StatisticsTitles(changed,scene.id)==2)
+    changed.scenes[2].statsLab=nil
+    assert(#P.StatisticsTitles(changed,scene.id)==0)
+    local rev=P.Revision()
+    assert(not P.RepairStatisticsTitles(scene.id,rev-1))
+    assert(P.RepairStatisticsTitles(scene.id,rev))
+    assert(not P.RepairStatisticsTitles(scene.id,P.Revision()))
+    assert(P.Get().nextId==before.nextId and #P.StatisticsTitles(P.Get(),scene.id)==0)
+end
 roster("B","C")
 E.open=nil
 A.Sync()

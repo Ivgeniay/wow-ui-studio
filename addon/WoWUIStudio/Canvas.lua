@@ -50,7 +50,7 @@ function E.preview()
     if not ok then d.patch=nil E.note(r) return end
     d.patch=patch
     place(d.frame,{x=r.startX*u,y=r.startY*u,width=r.extentX*u,height=r.extentY*u})
-    markers(d.frame,g.base,r,p)
+    if E.outlines~=3 then markers(d.frame,g.base,r,p) end
     E.note(("X %.1f   Y %.1f   •   %.1f × %.1f   •   Esc отменяет"):format(
         patch.anchoredPositionX,patch.anchoredPositionY,r.logicalX,r.logicalY))
 end
@@ -99,8 +99,8 @@ local function make()
         local t=f:CreateTexture(nil,"OVERLAY")
         t:SetPoint(pair[1],f,pair[1])
         t:SetPoint(pair[2],f,pair[2])
-        t:SetWidth(2)
-        t:SetHeight(2)
+        t:SetWidth(1)
+        t:SetHeight(1)
         table.insert(f.edges,t)
     end
     f.dots={}
@@ -116,15 +116,52 @@ local function make()
     h:SetWidth(13)
     h:SetHeight(13)
     h:SetPoint("CENTER",f,"BOTTOMRIGHT")
-    E.tint(h,1,.75,.22)
+    E.tint(h,unpack(E.style.focus))
+    f.dimension=f:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+    f.dimension:SetPoint("TOP",f,"BOTTOM",0,-6)
+    f.dimension:SetTextColor(unpack(E.style.focus))
     return f
 end
+local grid={}
+local gridW,gridH,visible
+local function background()
+    local layer=E.layer
+    if not layer.dim then
+        layer.dim=layer:CreateTexture(nil,"BACKGROUND")
+        layer.dim:SetAllPoints(layer)
+        layer.dim:SetTexture(.03,.04,.055,.38)
+    end
+    if E.dim then layer.dim:Show() else layer.dim:Hide() end
+    local w,h=UIParent:GetWidth(),UIParent:GetHeight()
+    if gridW==w and gridH==h and visible==E.grid then return end
+    gridW,gridH,visible=w,h,E.grid
+    local n=0
+    if E.grid then
+        for axis=1,2 do
+            for i=0,(axis==1 and w or h),24 do
+                n=n+1
+                local t=grid[n] or layer:CreateTexture(nil,"BORDER")
+                grid[n]=t
+                t:ClearAllPoints()
+                t:SetPoint("TOPLEFT",layer,"TOPLEFT",axis==1 and i or 0,axis==2 and -i or 0)
+                t:SetWidth(axis==1 and 1 or w)
+                t:SetHeight(axis==1 and h or 1)
+                t:SetTexture(.76,.84,.96,i%120==0 and .17 or .08)
+                t:Show()
+            end
+        end
+    end
+    for i=n+1,#grid do grid[i]:Hide() end
+end
 function E.canvas()
+    background()
     local list={}
     for _,scene in ipairs(E.data.scenes) do
         for _,obj in ipairs(scene.objects) do
             local g=R.Geometry(obj.id)
-            if g then
+            local ancestor=obj
+            while E.solo and ancestor and ancestor.id~=E.solo do ancestor=E.idx.objects[ancestor.parentId] end
+            if g and ancestor then
                 g.id,g.order=obj.id,#list+1
                 list[#list+1]=g
             end
@@ -143,10 +180,17 @@ function E.canvas()
         f.handle:SetFrameLevel(2*i+1)
         place(f,g)
         for _,edge in ipairs(f.edges) do
-            if chosen then edge:SetTexture(1,.75,.22,1)
-            else edge:SetTexture(.23,.85,1,g.active and .8 or .32) end
+            if E.outlines~=3 and (chosen or E.outlines==2 or GetMouseFocus and GetMouseFocus()==f) then
+                edge:SetTexture(.467,.718,1,chosen and 1 or .55)
+                edge:Show()
+            else edge:Hide() end
         end
-        if chosen then markers(f,g.base,g.rect,E.object.components[1].properties)
+        if chosen and E.outlines~=3 then
+            f.dimension:SetText(("%.0f × %.0f"):format(g.rect.logicalX,g.rect.logicalY))
+            f.dimension:Show()
+        else f.dimension:Hide() end
+        if E.outlines==3 then f.handle.bg:Hide() else f.handle.bg:Show() end
+        if chosen and E.outlines~=3 then markers(f,g.base,g.rect,E.object.components[1].properties)
         else for _,t in ipairs(f.dots) do t:Hide() end end
         if chosen and not E.locked and not E.managed(g.id) then f.handle:Show() else f.handle:Hide() end
         f:Show()

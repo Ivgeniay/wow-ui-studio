@@ -34,7 +34,7 @@ end
 
 -- Shared form for the scene inspector and the graph sidebar.
 function E.declarations(panel,form,g,refresh,notice)
-    local data,scene=E.data,E.idx.scenes[E.scene.id]
+    local data,scene=E.data,E.scene and E.idx.scenes[E.scene.id] or E.data.scenes[1] or {}
     local parent=form.parent
     local record=data.records[parent]
     local o=record or parent==scene.id and scene or parent and g
@@ -54,23 +54,16 @@ function E.declarations(panel,form,g,refresh,notice)
         page(parent)
     end
     line(panel,"Types",function() page(nil) end,not parent or record~=nil)
-    line(panel,"Scene Variables • "..scene.name,function() page(scene.id) end,parent==scene.id)
+    if scene.id and not E.resource then line(panel,"Scene Variables • "..scene.name,function() page(scene.id) end,parent==scene.id) end
     if g then line(panel,"Instance Variables",function() page(g.id) end,parent==g.id) end
     if record then line(panel,record.name.." • поля",function() page(parent) end,true) end
-    if form.pick then
-        for _,t in ipairs(types(not record)) do
-            line(panel,S.Label(data,t),function()
-                form.kind,form.pick=t,nil
-                refresh()
-            end,form.kind==t)
-        end
-        return
-    end
+    panel.y=panel.y+8
+    line(panel,selected and "Свойства" or "Создание • черновик")
     local name=E.box(panel,5,316,selected and selected.name or form.name or "")
     panel.y=panel.y+28
     if selected then
         local function rename() apply("rename",name:GetText()) end
-        name:SetScript("OnEnterPressed",rename)
+        E.simple(name,rename)
         line(panel,"Переименовать",rename,true)
         if not parent then line(panel,"Поля",function() page(selected.id) end) end
         local refs=S.Usage(data,selected.id)
@@ -84,10 +77,15 @@ function E.declarations(panel,form,g,refresh,notice)
     local t,box
     if parent then
         t=form.kind or "Number"
-        line(panel,"Тип • "..S.Label(data,t),function()
-            form.name,form.pick=name:GetText(),true
-            refresh()
+        local choices,b={},nil
+        for _,kind in ipairs(types(not record)) do choices[#choices+1]={kind,S.Label(data,kind)} end
+        b=E.button(panel,5,316,"Тип • "..S.Label(data,t),function()
+            E.dropdown(b,choices,t,function(kind)
+                form.name,form.kind=name:GetText(),kind
+                refresh()
+            end)
         end,true)
+        panel.y=panel.y+28
         if G.types[t] then
             line(panel,"Default • "..(t=="Boolean" and "true / false" or t))
             box=E.box(panel,5,316,display(G.types[t].default))
@@ -102,6 +100,8 @@ function E.declarations(panel,form,g,refresh,notice)
     name:SetScript("OnEnterPressed",create)
     if box then box:SetScript("OnEnterPressed",create) end
     line(panel,not parent and "+ Record" or record and "+ Поле" or "+ Variable",create,true)
+    panel.y=panel.y+8
+    line(panel,"Ресурсы")
     for _,id in ipairs(S.Keys(items)) do
         local item=items[id]
         local title=item.name
@@ -137,7 +137,7 @@ function E.signature(g,n)
     end
 end
 function E.options(g,d,offer)
-    local scene=E.idx.scenes[E.scene.id]
+    local scene=E.scene and E.idx.scenes[E.scene.id] or {variables={}}
     local function option(c,label)
         local n={type=d.key,version=d.version,config=c}
         local resolved=E.signature(g,n)

@@ -67,9 +67,32 @@ function studio.CreateButton()
     button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     button:SetAttribute("type1", "macro")
     button:SetAttribute("type2", "macro")
-    button:SetScript("PreClick", function(self, mouse)
-        if mouse == "LeftButton" and not InCombatLockdown() then
-            self:SetAttribute("macrotext1", leftMacro())
-        end
-    end)
+end
+
+local function preClick(self, mouse)
+    if mouse == "LeftButton" and not InCombatLockdown() then
+        self:SetAttribute("macrotext1", leftMacro())
+    end
+end
+
+local listener
+function studio.SetHunterExample(enabled, bootstrap)
+    if InCombatLockdown() then return nil,"Combat Lockdown" end
+    listener=bootstrap or listener
+    if not bootstrap then WoWUIStudioDB.hunterExample=enabled end
+    if enabled then
+        if not studio.button then studio.CreateButton() end
+        studio.button:SetScript("PreClick",preClick)
+        studio.button:Show()
+        listener:RegisterEvent("PLAYER_TARGET_CHANGED")
+        listener:RegisterEvent("UNIT_AURA")
+        studio.Refresh()
+    elseif studio.hunterEnabled then
+        listener:UnregisterEvent("PLAYER_TARGET_CHANGED")
+        listener:UnregisterEvent("UNIT_AURA")
+        studio.button:Hide()
+        studio.button:SetScript("PreClick",nil)
+    end
+    studio.hunterEnabled=enabled
+    return true
 end

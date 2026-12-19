@@ -53,6 +53,10 @@ local function populate(scene, order, active)
         objects[obj.id], scene.objects[obj.id] = owner, owner
         local reposition=owner.slot or slots[obj.id] or parent and parent.reposition
         owner.slot,owner.reposition=slots[obj.id],reposition
+        if owner.groupAlpha~=obj.groupAlpha then
+            owner.groupAlpha=obj.groupAlpha
+            if owner.frame then studio.UpdateAlpha(owner) end
+        end
         owner.active = active[obj.id]
         local secure = false
         for _, c in ipairs(obj.components) do
@@ -88,7 +92,9 @@ local function populate(scene, order, active)
 end
 
 -- Internal transition for one validated scene. On failure discard that scene only.
-function studio.ApplyScene(id, order, changed)
+local failures={}
+function R.StartError(id) return failures[id] end
+local function applyScene(id, order, changed)
     local old = loaded[id]
     local keep, active, rebuild = {}, {}, {}
     for _, obj in ipairs(order or {}) do
@@ -129,6 +135,12 @@ function studio.ApplyScene(id, order, changed)
     end
     loaded[id] = scene
     return true
+end
+
+function studio.ApplyScene(id,order,changed)
+    local ok,err=applyScene(id,order,changed)
+    failures[id]=err
+    return ok,err
 end
 
 function R.SubscribeClick(componentId, callback)
@@ -181,6 +193,7 @@ function R.Relayout()
         if not ok then
             retire(scene,{}, {})
             loaded[id] = nil
+            failures[id]=tostring(err)
             failure = id..": "..tostring(err)
         end
     end
@@ -190,6 +203,32 @@ function R.Relayout()
         return studio.CoreError(failure)
     end
     return true
+end
+
+-- Preserve ancestors for native inheritance, fade unrelated subtrees only.
+function R.Isolate(id)
+    local root=objects[id]
+    local keep={}
+    local function include(o)
+        keep[o]=true
+        for child in pairs(o.alphaChildren or {}) do include(child) end
+    end
+    if root then
+        include(root)
+        while root do keep[root]=true root=root.alphaParent end
+    end
+    for _,owner in pairs(objects) do
+        local hidden=id and objects[id] and not keep[owner] or false
+        if hidden~=(owner.isolatedOut or false) then
+            owner.isolatedOut=hidden
+            studio.UpdateAlpha(owner)
+        end
+    end
+end
+
+function R.FrameAlpha(id)
+    local f=objects[id] and objects[id].frame
+    if f and f.GetEffectiveAlpha then return f:GetEffectiveAlpha() end
 end
 
 function R.Geometry(id)

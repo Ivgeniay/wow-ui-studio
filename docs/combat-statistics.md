@@ -1,4 +1,8 @@
-# Combat Statistics · 0.10.0
+# Combat Statistics · 0.11.0
+
+В новых сценах заголовки идут без декоративного префикса. В старой сцене выберите Combat Statistics в Иерархии → «Заголовки • предварительный просмотр». Сверьте ID графов и надписи. «Исправить заголовки» меняет только подтверждённые константы. При повторном открытии уже исправленные строки исчезнут из списка. «Отмена» оставляет данные как есть.
+
+Если подходящих строк нет, откройте Session → View 1, View 2 или View 3 → Behavior → «Открыть граф». Найдите String, подключённый к value узла Set.Text.text для Panel 1, 2 или 3 → Heading.Text. В исходной схеме это узлы 13 и 14. Уберите только префикс перед нужным названием, нажмите «ОК». Проверьте в Play. Сцену пересоздавать не нужно.
 
 Готовый пример создают в Edit командой `/wuis statsdemo create`. Ниже описана самостоятельная сборка. Начинайте в проекте со свободным именем PlayerStatistics. Если пример уже создан, используйте его тип или выберите другое имя типа во всех сигнатурах.
 
@@ -91,7 +95,7 @@ Bar → «Создать шаблон из ветки» → введите на�
 | 10 | BooleanColor | no = 0.08, 0.24, 0.34, 1<br>yes = 0.04, 0.52, 0.56, 1 | 10.value → 11.value |
 | 11 | Set.Shape.fillColor | target = Session/Лечение.Shape |  |
 | 12 | Start |  | 12.exec → 14.enter |
-| 13 | String | value = «◆ Лечение» | 13.value → 14.value |
+| 13 | String | value = «Лечение» | 13.value → 14.value |
 | 14 | Set.Text.text | target = Session/Panel 2/Heading.Text |  |
 | 15 | Variable.Get | var = Statistics | 15.value → 16.source |
 | 16 | Map.Values | kind = `Map<String, PlayerStatistics>` | 16.value → 17.source |
@@ -121,7 +125,7 @@ Bar → «Создать шаблон из ветки» → введите на�
 | 10 | BooleanColor | no = 0.08, 0.24, 0.34, 1<br>yes = 0.04, 0.52, 0.56, 1 | 10.value → 11.value |
 | 11 | Set.Shape.fillColor | target = Session/Воскрешения.Shape |  |
 | 12 | Start |  | 12.exec → 14.enter |
-| 13 | String | value = «◆ Предложения воскрешения» | 13.value → 14.value |
+| 13 | String | value = «Предложения воскрешения» | 13.value → 14.value |
 | 14 | Set.Text.text | target = Session/Panel 3/Heading.Text |  |
 | 15 | Variable.Get | var = Statistics | 15.value → 16.source |
 | 16 | Map.Values | kind = `Map<String, PlayerStatistics>` | 16.value → 17.source |
@@ -299,7 +303,7 @@ Bar → «Создать шаблон из ветки» → введите на�
 | 10 | BooleanColor | no = 0.08, 0.24, 0.34, 1<br>yes = 0.04, 0.52, 0.56, 1 | 10.value → 11.value |
 | 11 | Set.Shape.fillColor | target = Session/Урон.Shape |  |
 | 12 | Start |  | 12.exec → 14.enter |
-| 13 | String | value = «◆ Урон» | 13.value → 14.value |
+| 13 | String | value = «Урон» | 13.value → 14.value |
 | 14 | Set.Text.text | target = Session/Panel 1/Heading.Text |  |
 | 15 | Variable.Get | var = Statistics | 15.value → 16.source |
 | 16 | Map.Values | kind = `Map<String, PlayerStatistics>` | 16.value → 17.source |

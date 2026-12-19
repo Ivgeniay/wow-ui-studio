@@ -7,7 +7,7 @@ function UIParent:GetWidth() return 1000 end
 function UIParent:GetHeight() return 800 end
 DEFAULT_CHAT_FRAME = {AddMessage = function(_, msg) table.insert(chat, msg) end}
 function GetBuildInfo() return "3.3.5", "12340" end
-function GetAddOnMetadata() return "0.10.0" end
+function GetAddOnMetadata() return "0.11.0" end
 function InCombatLockdown() return combat end
 function GetSpellInfo(id) return unpack(spells[id] or {}) end
 function GetSpellName(i, kind) assert(kind == "spell") return book[i] end
@@ -21,6 +21,8 @@ function CreateFrame(kind, name, parent, template)
     function f:SetScript(key, fn) self[key] = fn end
     if kind == "Frame" then frames = f return f end
     assert(not combat and not button and template == "SecureActionButtonTemplate")
+    function f:Show() self.visible=true end
+    function f:Hide() self.visible=false end
     button = f
     function f:SetWidth(w) self.width = w end
     function f:SetHeight(h) self.height = h end
@@ -77,6 +79,8 @@ fire("PLAYER_ENTERING_WORLD")
 fire("DISPLAY_SIZE_CHANGED")
 frames:OnSizeChanged()
 assert(#chat == 1 and WoWUIStudioDB.schemaVersion == 1)
+assert(not button and not frames.UNIT_AURA and not frames.PLAYER_TARGET_CHANGED)
+assert(WoWUIStudio.SetHunterExample(true))
 assert(button.width == 64 and button.height == 64 and button.x == 0 and button.y == 200)
 assert(button.texture == "M" and click("Left","enemy") == mark)
 for i = 1,39 do auras[i] = "other" end
@@ -120,20 +124,29 @@ assert(not click("Left","enemy") and not click("Right","enemy"))
 assert(button.texture == "Interface\\Icons\\INV_Misc_QuestionMark")
 WoWUIStudioDB = {schemaVersion=1, x=9, y=-12, size=48}
 login()
+assert(not button and not frames.UNIT_AURA)
+assert(WoWUIStudio.SetHunterExample(true))
+combat=true
+assert(not WoWUIStudio.SetHunterExample(false) and button.visible)
+combat=false
+assert(WoWUIStudio.SetHunterExample(false) and not button.visible and not button.PreClick and not frames.UNIT_AURA)
+assert(WoWUIStudio.SetHunterExample(true) and button.visible)
 assert(button.x == 9 and button.y == -12 and button.width == 48 and button.height == 48)
 WoWUIStudioDB = {schemaVersion=1, x="bad", size=-2}
 login()
+assert(WoWUIStudio.SetHunterExample(true))
 assert(button.x == 0 and button.y == 200 and button.width == 64)
 assert(WoWUIStudioDB.x == "bad" and not WoWUIStudioDB.project)
 local future = {schemaVersion=99}
 WoWUIStudioDB = {schemaVersion=1, x=9, y=12, size=48, project=future}
 login()
+assert(WoWUIStudio.SetHunterExample(true))
 assert(button.width == 48 and WoWUIStudioDB.project == future and not WoWUIStudio.Project.Get())
 SlashCmdList.WOWUISTUDIO("core")
 assert(chat[#chat]:find("unsupported project schema"))
 WoWUIStudioDB = nil
 login()
 SlashCmdList.WOWUISTUDIO("core")
-assert(chat[#chat]:find("0.10.0",1,true) and chat[#chat]:find("готов") and chat[#chat]:find("1/1"))
+assert(chat[#chat]:find("0.11.0",1,true) and chat[#chat]:find("готов") and chat[#chat]:find("1/1"))
 assert(chat[#chat]:find("схема 7"))
 print("Runtime mocks OK")
