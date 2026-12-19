@@ -35,7 +35,7 @@ math.randomseed(91)
 for i=1,48000 do
     local x,y=math.random(1,800)/3,math.random(1,500)/4
     local pixel=({1,.8,1.25,2})[i%4+1]
-    local cap=({3,9,17,33,65,129,129,65})[i%8+1]
+    local cap=i<=24000 and ({3,9,17,33})[i%4+1] or S.quality[({"Very High","Ultra","Auto"})[i%3+1]]
     p.separate=i%2==1
     p.TL,p.TR,p.BL,p.BR=i%17,0,i%9,i%31
     local list=S.plan(x,y,p,.75,pixel,cap)
@@ -83,6 +83,11 @@ local function mode(name)
 end
 mode("Ellipse")
 assert(v.Width==256 and v.dx==0)
+assert(P.SetComponentProperties(texture,{uMin=.2,vMax=.75}))
+assert(not v.shown and f.wuisMaskPool[1].uv[1]>=.2)
+assert(P.SetComponentEnabled(mask,false) and f.wuisTexture.uv[1]==.2 and f.wuisTexture.uv[4]==.75)
+assert(P.SetComponentEnabled(mask,true))
+assert(P.SetComponentProperties(texture,{uMin=0,vMax=1}))
 SetPortraitToTexture=nil
 mode("Circle")
 assert(not v.shown and S.report(o):find("Strips"))

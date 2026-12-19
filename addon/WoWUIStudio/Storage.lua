@@ -507,7 +507,7 @@ function P.GraphLab(id,manifest)
     end)
 end
 function P.ViewLab(id,manifest,report)
-    local field=report=="shape" and "shapeLab" or report and "reportLab" or "viewLab"
+    local field=report=="stats" and "statsLab" or report=="shape" and "shapeLab" or report and "reportLab" or "viewLab"
     if not studio.Editor.open then return fail("Нужен Edit") end
     if not manifest then
         local scene=M.index(project).scenes[id]

@@ -857,6 +857,34 @@ do
     assert(w.Command("shapedemo remove") and E.confirm.id==lab)
     info("Да, удалить")
     assert(not E.idx.scenes[lab])
+    assert(w.Command("statsdemo create"))
+    local stats=E.id
+    assert(w.Command("statsdemo create") and E.id==stats)
+    local data=P.Get()
+    local doc=w.Model.index(data).scenes[stats]
+    for _,o in ipairs(doc.objects) do
+        if o.components[2] and o.components[2].type=="Behavior" then
+            E.select(o.id)
+            info("+ Behavior") info("Открыть граф")
+            assert(not E.graph.error,E.graph.error)
+            for _,n in ipairs(E.graph.g.nodes) do
+                local matched=false
+                E.options(E.graph.g,w.Graph.defs[n.type],function(c)
+                    c=c or {}
+                    if c.kind==n.config.kind and c.var==n.config.var and c.field==n.config.field then matched=true end
+                end)
+                assert(matched,n.type)
+            end
+            click(E.graphUI.side,"Закрыть")
+        end
+    end
+    E.select(stats)
+    assert(w.Command("statsdemo remove") and E.confirm.id==stats)
+    info("Отмена")
+    assert(E.idx.scenes[stats])
+    assert(w.Command("statsdemo remove"))
+    info("Да, удалить")
+    assert(not E.idx.scenes[stats])
 end
 mouse(E.windows.tree.grip,"Down")
 x=x+80

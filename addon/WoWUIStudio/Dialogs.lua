@@ -227,3 +227,15 @@ G.Register("On.DialogResult",{category="Events",fields={key=field("confirm")},ch
         listeners[activation]=list
         table.insert(list,{key=p.c.key,emit=emit})
     end})
+
+G.Register("Chat.Cancel",{category="Chat",inputs={enter="Exec"},outputs={next="Exec"},
+    run=function(ctx)
+        for i=#queue,1,-1 do
+            if queue[i].preview and queue[i].activation==ctx.activation then
+                table.remove(queue,i)
+                D.cancelled=D.cancelled+1
+            end
+        end
+        render()
+        return "next"
+    end})

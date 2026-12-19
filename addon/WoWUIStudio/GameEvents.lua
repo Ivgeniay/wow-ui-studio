@@ -29,7 +29,7 @@ local function scan()
         assert(stringOK(id))
         if nextGroup.byId[id] then return end
         local name=UnitName(unit)
-        assert(stringOK(name))
+        if not stringOK(name) then name=id end
         local class=UnitClass and UnitClass(unit)
         local m={Guid=id,Name=name,Class=stringOK(class) and class or "",UnitToken=unit}
         nextGroup.byId[id]=m
@@ -42,7 +42,12 @@ local function scan()
 end
 local function refresh()
     local ok,nextGroup=pcall(scan)
-    if not ok then current=nil return end
+    if not ok then
+        if current then emit("GroupAvailability",{value=false}) end
+        current=nil
+        return
+    end
+    if not current then emit("GroupAvailability",{value=true}) end
     local old=baseline
     current,baseline=nextGroup,nextGroup
     if not old then return end
@@ -153,13 +158,13 @@ local function event(kind,ports)
     local outputs={exec=X}
     for k,t in pairs(ports) do
         outputs[k]=t
-        if kind~="GroupChanged" and not (k=="Kind" or k=="Subevent" or k=="Timestamp") then outputs[k.."Available"]=B end
+        if kind~="GroupAvailability" and kind~="GroupChanged" and not (k=="Kind" or k=="Subevent" or k=="Timestamp") then outputs[k.."Available"]=B end
     end
     local key="On."..kind
     -- Group snapshots use a registered generic descriptor at resolution time.
     G.Register(key,{category="Events",stream=true,resolve=function(d) d.outputs=outputs end,
         subscribe=function(_,send)
-            local stop=E.Acquire(kind~="GroupChanged")
+            local stop=E.Acquire(kind~="GroupChanged" and kind~="GroupAvailability")
             local list=listeners[kind] or {}
             listeners[kind]=list
             table.insert(list,send)
@@ -170,6 +175,7 @@ local function event(kind,ports)
             end
         end})
 end
+event("GroupAvailability",{value=B})
 event("GroupChanged",{oldCount=N,newCount=N,countChanged=B,previous=members,value=members})
 for _,kind in ipairs({"Damage","Heal","ResurrectionOffer","SpellCast","AuraApplied","AuraRemoved"}) do
     local ports=w.Model.copy(common)

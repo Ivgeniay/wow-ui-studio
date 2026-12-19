@@ -281,3 +281,20 @@ function G.Remove(id,item)
         assert(found,"unknown ID")
     end)
 end
+
+-- Import a document into an empty graph in one validated Project transaction.
+function G.Populate(id,nodes,edges)
+    return edit(id,function(g,alloc,_,idx)
+        assert(#g.nodes==0 and #g.edges==0,"Graph must be empty")
+        for i,n in ipairs(nodes) do
+            local d=assert(G.defs[n.type],n.type)
+            local c=config(d,n.config)
+            validate(d,c)
+            g.nodes[i]={id=alloc(),type=n.type,version=d.version,config=c,position=position(n.x,n.y)}
+        end
+        for i,e in ipairs(edges) do
+            g.edges[i]={id=alloc(),from=g.nodes[e[1]].id,out=e[2],to=g.nodes[e[3]].id,input=e[4]}
+        end
+        assert(G.Compile(g,idx.project))
+    end)
+end

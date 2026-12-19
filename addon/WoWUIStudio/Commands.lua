@@ -39,10 +39,11 @@ function studio.Command(message)
         if ok then return result end
         return nil,tostring(result)
     end
+    local stats=message:match("^statsdemo%s+(%w+)$")
     local report=message:match("^reportdemo%s+(%w+)$")
-    local action=report or message:match("^viewdemo%s+(%w+)$")
+    local action=stats or report or message:match("^viewdemo%s+(%w+)$")
     if action then
-        local ok,result=pcall(report and studio.ReportDemo or studio.ViewDemo,action)
+        local ok,result=pcall(stats and studio.StatisticsDemo or report and studio.ReportDemo or studio.ViewDemo,action)
         if ok then return result end
         return nil,tostring(result)
     end

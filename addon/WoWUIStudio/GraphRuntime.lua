@@ -90,6 +90,9 @@ local function push(i,event)
     i.queue[(i.head+i.size)%A.stream]=event
     i.size=i.size+1
 end
+-- One state transition when a bounded FIFO first loses an event.
+G.Register("On.QueueLoss",{category="Events",outputs={exec="Exec"},
+    queueLoss=true,subscribe=function() end})
 local function drain()
     local batch=delayed
     delayed={}
@@ -105,6 +108,10 @@ local function drain()
         local event=i.queue[i.head]
         i.queue[i.head]=nil
         i.head,i.size=(i.head+1)%A.stream,i.size-1
+        if i.lossPending and i.lossNode then
+            i.lossPending=nil
+            push(i,{node=i.lossNode,payload={}})
+        end
         i.work=0
         cascade=event.chain or {remaining=64}
         i.ops,i.calls=0,i.calls+1
@@ -148,6 +155,7 @@ local function enqueue(i,p,payload)
     end
     if i.size+i.waiting>=(i.stream and A.stream or A.capacity) then
         dropped(i,p.d.key)
+        i.lossPending=true
         i.over=i.over+1
         return failure(i,p.id.." queue overflow")
     end
@@ -267,6 +275,10 @@ local function start(idx,obj,i)
     i.version=g.generation
     local plan=A.Check(idx,obj,g,i)
     for _,p in ipairs(plan.list) do
+        if p.d.queueLoss then
+            assert(not i.lossNode,"Only one On.QueueLoss per graph")
+            i.lossNode=p
+        end
         if p.d.stream then i.stream=true end
         if p.d.roster then table.insert(i.cleanup,w.GameEvents.Acquire()) end
     end
