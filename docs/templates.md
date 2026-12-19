@@ -1,4 +1,6 @@
-# Templates, Row Context и CollectionView · 0.8.0
+# Templates, Row Context и CollectionView · 0.9.0
+
+[Удаление и зависимости](delete.md) · [Диалоги, UI и чат](dialogs-chat.md)
 
 [Практика A–C](../README.md#игровая-приёмка-step-08) · [Layout](layout-system.md) · [Исполнитель](nodegraph-runtime.md)
 

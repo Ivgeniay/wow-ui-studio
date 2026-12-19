@@ -1,4 +1,6 @@
-# Runtime Core 0.8.0
+# Runtime Core 0.9.0
+
+[Удаление и зависимости](delete.md) · [Диалоги, UI и чат](dialogs-chat.md)
 
 ## Данные
 

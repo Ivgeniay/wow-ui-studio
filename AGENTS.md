@@ -1,6 +1,7 @@
 # WoW UI Studio
 
 Оператор функционально принял STEP 07 (0.7.0) в игре. Проверенные функции работают, подтверждены счётчик и запись Record после «ОК» у Number. Индивидуальные 52 PASS, покрытие каждого события и отображение TextureProbe не подтверждались.
+В 0.8.0 оператор обнаружил блокирующий отказ удаления сцены. Полной приёмки STEP 08 нет. Для 0.9.0 результаты игры ожидаются.
 Целевая среда — русский Lasthavens в Chrome на macOS, WotLK 3.3.5a (12340), Interface 30300, Lua 5.1.
 
 - Использовать API WotLK. Названия и иконки получать из GetSpellInfo по ID. Особенности клиента описаны в README.md.
@@ -12,8 +13,8 @@
 
 - Core.lua отвечает за единый запуск. HunterButton.lua остаётся отдельной демонстрацией. В ядро не добавлять знания о классах и способностях.
 - В WoWUIStudioDB.project хранить только данные. Изменения проводить через Project и Runtime с проверкой копии до применения. В бою отклонять мутации без очереди.
-- Синхронизировать версию и порядок TOC со сборкой и проверкой ZIP. Запускать luac 5.1, девять прежних Lua-тестов, включая tests/layout.lua, tests/data.lua, tests/graph.lua, tests/state.lua и tests/events.lua, дополнительно tests/views.lua и replay tests/events.lua views, сборку и проверку архива по README.
-- Вести REPORT.md, TESTS.md и GIT.md в report/STEP_08_TEMPLATES_COLLECTION_VIEW_LAYOUT/. Работать в feature/step-08-templates-collection-view-layout. Не сливать в main до приёмки 0.8.0 и разрешения оператора.
+- Синхронизировать версию и порядок TOC со сборкой и проверкой ZIP. Запускать luac 5.1, девять прежних Lua-тестов, включая tests/layout.lua, tests/data.lua, tests/graph.lua, tests/state.lua и tests/events.lua, дополнительно tests/views.lua и replay tests/events.lua views, tests/delete.lua, tests/dialogs.lua, tests/ui.lua, tests/chat.lua и tests/report.lua, сборку и проверку архива по README.
+- Вести REPORT.md, TESTS.md, ACCEPTANCE.md и GIT.md в report/STEP_09_SAFE_DELETE_DIALOGS_CHAT/. Работать в feature/step-09-dialogs-ui-chat. Не сливать в main до игровой приёмки удаления и новых функций 0.9.0 и разрешения оператора.
 - Transform хранит только плоские пары anchoredPosition, sizeDelta, scale, pivot, anchorMin и anchorMax с суффиксами X/Y. Layout.lua вычисляет прямоугольники до применения к Frames. В бою отложить служебный пересчёт до выхода.
 - База версии 1, проект схемы 7. Сохранять монотонный nextId и прежние ID. Пользоваться Project API, сохранять порядок Transform → остальные и SecureAction → KeyBinding.
 - Не смешивать обычные и защищённые пулы, не перезаписывать защищённый OnClick и чужие привязки. Очищать ресурсы при деактивации и выгрузке. Демо создавать только явно.
@@ -26,5 +27,8 @@
 - Graph API хранит декларации и позиции, Behavior ссылается по graphId. Исполнитель работает только в Play. Сохранять типизацию, границы событий, бюджеты и одного владельца поля. Новые узлы регистрировать через Graph.Register.
 - В базу пишутся только объявления State и defaults. Изменения деклараций доступны в Edit. Scene и Instance живут до выгрузки или снятия назначения. Общий адаптер журнала фиксирует membership при получении. Объединять можно только уведомления состояния. Не добавлять DamageMeter.
 
-- Выполнять [STEP 08](tasks/STEP_08_TEMPLATES_COLLECTION_VIEW_LAYOUT.md). Учитывать [UX-backlog STEP 11](tasks/STEP_11_EDITOR_UX_BACKLOG.md). Этапы 09–12 не начинать.
+- Выполнять [STEP 09](tasks/STEP_09_SAFE_DELETE_DIALOGS_CHAT.md). Учитывать [UX-backlog STEP 11](tasks/STEP_11_EDITOR_UX_BACKLOG.md). Этапы 10–12 не начинать.
 - Выпускать только один полный ZIP с ресурсами. Сохранять определения шаблонов, исключать экземпляры и preview. В бою использовать только подготовленные визуальные слоты.
+- Для удаления использовать Project.PlanDelete, ResolveDelete и CommitDelete. Учитывать сохранённые типизированные ссылки и манифесты. Не выдавать графам доступ к удалению.
+- Запросы привязаны к активации Behavior. В Edit и при остановке удалять их без эффектов. Для UI проверять владельца и защищённые ветви.
+- Предпросмотр чата разрешён только по Click. Передача одной показанной страницы только физическим нажатием «Отправить» с повторной проверкой адресатов. В тестах только mock транспорта.
