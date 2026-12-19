@@ -1,6 +1,6 @@
 ## Interface: 30300
 ## Title: WoWUIStudio
-## Version: 0.8.0
+## Version: 0.9.0
 ## SavedVariables: WoWUIStudioDB
 
 Core.lua
@@ -25,6 +25,7 @@ Templates.lua
 Views.lua
 GameEvents.lua
 GraphRuntime.lua
+Dialogs.lua
 GraphDemo.lua
 ViewDemo.lua
 Demo.lua

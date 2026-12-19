@@ -26,7 +26,7 @@ local function invoke(i,event)
             error("budget / depth",0)
         end
     end
-    local ctx={log=function(s) trace(i,i.node.." Log "..s) end}
+    local ctx={activation=i.activation,root=event.node.d.key,log=function(s) trace(i,i.node.." Log "..s) end}
     function ctx.work(units)
         i.work=i.work+units
         assert(i.work<=16384,"collection budget")
@@ -160,6 +160,7 @@ local function enqueue(i,p,payload)
 end
 local function release(i)
     i.retired=true
+    w.Dialogs.Release(i.activation)
     live[i.id]=nil
     for n=#delayed,1,-1 do if delayed[n].instance==i then table.remove(delayed,n) end end
     for _,stop in ipairs(i.cleanup) do stop() end
@@ -241,7 +242,7 @@ local function start(idx,obj,i)
     for _,first in ipairs({true,false}) do
         for _,p in ipairs(plan.events) do
             if (not not p.d.initial)==first then
-                local stop=p.d.subscribe(p,function(payload) enqueue(i,p,payload) end)
+                local stop=p.d.subscribe(p,function(payload) enqueue(i,p,payload) end,i.activation)
                 if stop then table.insert(i.cleanup,stop) end
             end
         end

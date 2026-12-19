@@ -52,6 +52,7 @@ events:SetScript("OnEvent", function(self, event, unit)
     end
     if event=="SPELLS_CHANGED" then studio.SpellBook.Clear() end
     if event=="PLAYER_REGEN_ENABLED" then studio.Bindings.Restore() end
+    studio.Dialogs.Event(event)
     if studio.Editor then studio.Editor.event(event) end
     if event == "PLAYER_REGEN_DISABLED" then
         studio.UpdateIcon(true)
