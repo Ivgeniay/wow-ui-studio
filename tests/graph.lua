@@ -212,7 +212,11 @@ assert(G.Move(firstGraph,write.id,50,40) and G.View(firstGraph,20,30,.8))
 assert(A.Inspect(first).activation==act)
 assert(P.RemoveComponent(label))
 assert(not A.Inspect(first) and A.Report(first):find("Unavailable"))
-assert(P.RemoveScene(sc) and G.Delete(g) and G.Delete(firstGraph))
+assert(not P.RemoveScene(sc))
+local plan=assert(P.PlanDelete(sc))
+assert(plan.conflicts[1].owner==g)
+assert(P.CommitDelete(assert(P.ResolveDelete(plan,1,"include"))))
+assert(not P.Get().graphs[g] and G.Delete(firstGraph))
 
 sc=assert(P.CreateScene("Stress"))
 local button=object("Input")
@@ -314,7 +318,9 @@ fire(1) tick()
 assert(A.Inspect(stress).calls==3)
 assert(add(button,"SecureAction"))
 assert(A.Report(stress):find("SecureAction"))
-assert(P.RemoveScene(sc))
+local cleanup=assert(P.PlanDelete(sc))
+while cleanup.conflicts[1] do cleanup=assert(P.ResolveDelete(cleanup,1,"include")) end
+assert(P.CommitDelete(cleanup))
 -- Exercise the registry independently of UI and compare strict booleans/converted values.
 local function evaluate(key,values,c)
     return G.defs[key].evaluate(function(k) return values[k] end,c or {}).value

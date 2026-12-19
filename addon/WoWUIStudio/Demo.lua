@@ -103,7 +103,7 @@ function w.DemoCommand(message)
         if not id then return nil,reason end
         local ok, failure = pcall(build,id)
         if not ok then
-            P.RemoveScene(id)
+            w.RemoveSystemScene(id)
             return nil,tostring(failure)
         end
         return "BuiltInDemo " .. id
@@ -111,7 +111,7 @@ function w.DemoCommand(message)
     if not scene then return "BuiltInDemo отсутствует" end
     if action=="status" then return status(scene,parts) end
     if action=="create" then return "BuiltInDemo " .. scene.id end
-    local operations = {load=R.LoadScene,unload=R.UnloadScene,remove=P.RemoveScene}
+    local operations = {load=R.LoadScene,unload=R.UnloadScene,remove=w.RemoveSystemScene}
     local ok, reason
     if operations[action] then
         ok, reason = operations[action](scene.id)

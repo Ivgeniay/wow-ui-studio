@@ -135,7 +135,8 @@ function E.box(panel,x,width,value,multi)
     f.editable=true
     f:SetScript("OnMouseDown",raise)
     f:SetMultiLine(multi or false)
-    f:SetText(tostring(value))
+    f.initial=tostring(value)
+    f:SetText(f.initial)
     f:SetCursorPosition(0)
     f:SetScript("OnEnterPressed",multi and function(box) box:Insert("\n") end or function() E.apply() end)
     return f
@@ -295,6 +296,8 @@ function E.close(combat)
     E.leaveTemplate()
     E.closeGraph()
     E.moving,E.waitShift=nil,nil
+    P.CancelDeletes()
+    E.returnDelete=nil
     E.open,E.drag,E.menu,E.confirm,E.draft,E.apply=nil,nil,nil,nil,nil,nil
     E.blur()
     E.stopTree()

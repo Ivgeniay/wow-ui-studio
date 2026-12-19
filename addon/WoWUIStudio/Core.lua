@@ -25,6 +25,7 @@ end
 events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:SetScript("OnEvent", function(self, event, unit)
+    if event=="PLAYER_REGEN_DISABLED" then studio.Project.CancelDeletes() end
     if event == "UNIT_AURA" and unit ~= "target" then return end
     if not studio.ready then
         if InCombatLockdown() then return end

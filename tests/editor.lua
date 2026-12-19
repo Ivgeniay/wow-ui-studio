@@ -264,7 +264,8 @@ do
     E.cancel()
     move(b,scene,nil,1)
     assert(not R.Geometry(b))
-    assert(P.RemoveScene(otherScene) and R.LoadScene(scene))
+    assert(not P.RemoveScene(otherScene))
+    assert(WoWUIStudio.RemoveSystemScene(otherScene) and R.LoadScene(scene))
     E.select(root)
     local old=WoWUIStudioDB.project
     mock.fault("Scale")
@@ -743,6 +744,19 @@ E.select(scene)
 info("|cffffab96Удалить сцену")
 info("Да, удалить")
 assert(not E.id and E.close())
+for _,command in ipairs({false,true}) do
+    assert(E.toggle())
+    assert(WoWUIStudio.Command("viewdemo create"))
+    local lab=E.id
+    if command then
+        assert(P.Rename(lab,"Edited") and R.UnloadScene(lab))
+        E.refresh()
+        assert(WoWUIStudio.Command("viewdemo remove"))
+    else info("|cffffab96Удалить сцену") end
+    assert(E.confirm and E.confirm.id==lab)
+    info("Да, удалить")
+    assert(not E.idx.scenes[lab] and E.close())
+end
 local one=assert(P.CreateObject("scene-main","A"))
 local two=assert(P.CreateObject("scene-main","B"))
 local three=assert(P.CreateObject("scene-main","C"))

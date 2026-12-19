@@ -147,7 +147,7 @@ function S.Save()
     end)
 end
 
-local draft
+local draft,showingDraft
 local function newId(index)
     if draft then draft.nextId=draft.nextId+1 return "row-"..(draft.nextId-1) end
     local data = index.project
@@ -208,14 +208,31 @@ function P.CreateScene(name, marker)
         return id, id
     end)
 end
-function P.RemoveScene(id)
-    return edit(function(data,idx)
-        for key in pairs(assert(idx.scenes[id],"unknown scene").variables) do
-            local refs=studio.State.Usage(data,key)
-            assert(#refs==0,"Сначала удалите ссылки "..table.concat(refs,", "))
+function S.ApplyDelete(data,id,expected)
+    return guarded(function()
+        checkStorage()
+        assert(not draft and not showingDraft and revision==expected,"План устарел")
+        local idx,old=M.index(data),M.index(project)
+        local before=R.IsSceneLoaded(id) and old.order[id] or nil
+        local after=before and idx.order[id] or nil
+        local restore=studio.State and studio.State.Checkpoint()
+        local original,stored=project,persisted
+        local ok,err=pcall(function()
+            assert(apply(id,after))
+            if studio.GraphRuntime then studio.GraphRuntime.Sync(idx) end
+            checkStorage()
+            save(data)
+        end)
+        if not ok then
+            project,persisted=original,stored
+            database.project=stored
+            if restore then restore() end
+            assert(apply(id,before))
+            if studio.GraphRuntime then studio.GraphRuntime.Sync(old) end
+            error(err)
         end
-        remove(data.scenes, id)
-        return id
+        revision=revision+1
+        return true
     end)
 end
 
@@ -240,6 +257,12 @@ function P.CreateObject(sceneId, name, parentId, props)
 end
 
 function P.RemoveObject(id)
+    if not draft then
+        if not project or not M.index(project).objects[id] then return fail("unknown object") end
+        local plan,err=P.PlanDelete(id)
+        if not plan then return fail(err) end
+        return P.CommitDelete(plan)
+    end
     return edit(function(_, idx)
         assert(idx.objects[id], "unknown object")
         local scene = idx.owner[id]
@@ -428,7 +451,6 @@ function S.EditDraft(t,fn,...)
     if not result then return nil,err end
     return result,nil,copy
 end
-local showingDraft
 function S.ShowDraft(t)
     return guarded(function()
         local index=M.index(project)
@@ -457,27 +479,19 @@ function P.SetRow(id,key,b)
 end
 
 -- Only resources explicitly created with this optional example belong to it.
-function P.ViewLab(id,manifest)
-    return edit(function(data,idx)
-        assert(studio.Editor.open,"Нужен Edit")
+function P.GraphLab(id,manifest)
+    return edit(function(_,idx)
         local scene=assert(idx.scenes[id])
-        if manifest then
-            scene.viewLab=M.copy(manifest)
-        else
-            local owned=assert(scene.viewLab)
-            remove(data.scenes,id)
-            for _,s in ipairs(data.scenes) do
-                for _,o in ipairs(s.objects) do
-                    for _,c in ipairs(o.components) do
-                        assert(not owned.graphs[c.properties.graphId],"Использует "..c.id)
-                    end
-                end
-            end
-            for key in pairs(owned.graphs) do data.graphs[key]=nil end
-            for key in pairs(owned.templates) do data.templates[key]=nil end
-            data.records[owned.record]=nil
-            studio.State.Validate(data)
-        end
+        assert(scene.marker=="WUIS.GraphDemo.1")
+        scene.graphLab=M.copy(manifest)
+        return id
+    end)
+end
+function P.ViewLab(id,manifest)
+    if not manifest then return P.RemoveScene(id) end
+    return edit(function(_,idx)
+        assert(studio.Editor.open,"Нужен Edit")
+        assert(idx.scenes[id]).viewLab=M.copy(manifest)
         return id
     end)
 end

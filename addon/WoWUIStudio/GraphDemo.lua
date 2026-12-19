@@ -2,9 +2,9 @@
 local w=WoWUIStudio
 local P,R,G=w.Project,w.Runtime,w.Graph
 local marker="WUIS.GraphDemo.1"
-local function build(scene)
+local function build(scene,manifest)
     local g,row=nil,0
-    local function graph(name) g=assert(G.Create(name)) end
+    local function graph(name) g=assert(G.Create(name)) manifest.graphs[g]=true end
     local function object(name)
         row=row+1
         return assert(P.CreateObject(scene,name,nil,{sizeDeltaX=210,sizeDeltaY=26,
@@ -87,23 +87,17 @@ function w.GraphDemo(action)
             if action=="load" then assert(R.LoadScene(scene.id))
             elseif action=="unload" then assert(R.UnloadScene(scene.id))
             elseif action=="remove" then
-                local ids={}
-                for _,obj in ipairs(scene.objects) do
-                    for _,c in ipairs(obj.components) do
-                        if c.type=="Behavior" then ids[c.properties.graphId]=true end
-                    end
-                end
-                assert(P.RemoveScene(scene.id))
-                local kept={}
-                for id in pairs(ids) do if not G.Delete(id) then table.insert(kept,id) end end
-                return "Demo удалена. Сохранены используемые графы "..table.concat(kept," ")
+                assert(w.RemoveSystemScene(scene.id))
+                return "Demo удалена"
             end
             return scene.id.." loaded="..tostring(R.IsSceneLoaded(scene.id))
         end
     end
     if action~="create" then return "Нет GraphDemo" end
     local id=assert(P.CreateScene("GraphDemo",marker))
-    build(id)
+    local manifest={graphs={},templates={}}
+    build(id,manifest)
+    assert(P.GraphLab(id,manifest))
     return id.." • /wuis graphdemo load"
 end
 

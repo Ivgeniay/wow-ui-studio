@@ -5,9 +5,8 @@ function w.ViewDemo(action)
     for _,s in ipairs(P.Get().scenes) do
         if s.viewLab then
             assert(action=="remove","View Lab уже существует")
-            assert(P.ViewLab(s.id))
-            w.Editor.select(nil)
-            return "View Lab удалена"
+            w.Editor.requestDelete(s.id)
+            return "Проверьте удаление в Инспекторе"
         end
     end
     assert(action=="create","/wuis viewdemo create | remove")

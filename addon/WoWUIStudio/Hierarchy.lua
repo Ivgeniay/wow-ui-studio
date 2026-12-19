@@ -153,7 +153,100 @@ local function line(p,title,run,selected)
     nextRow(p)
 end
 E.line=line
+function E.requestDelete(id)
+    assert(E.open and not E.template and not InCombatLockdown(),"Нужен Edit сцены")
+    if E.graph or E.tool or not E.guardForm() then return E.note("Закройте инструмент или примените правку") end
+    for kind,pool in pairs(E.info.pools) do
+        if kind~="Button" then
+            for i=1,pool.used do
+                local box=pool[i]
+                if box:GetText()~=box.initial then return E.note("Примените черновик или нажмите Esc") end
+            end
+        end
+    end
+    if E.id~=id and E.draft then return E.note("Закройте форму компонента") end
+    local plan,err=P.PlanDelete(id)
+    if not plan then return E.note(err) end
+    E.id,E.confirm,E.returnDelete=id,plan,nil
+    if E.layout.info.hidden then E.toggleWindow("info") end
+    E.raise("info")
+    E.refresh(true)
+end
+local function review(p,entry,plan)
+    line(p,"Удалить «"..entry.name.."»?")
+    line(p,"Объекты • "..plan.objects.."   Переменные • "..plan.variables)
+    line(p,"Отмена",E.cancel)
+    if E.draft then line(p,"Черновик будет потерян при удалении") end
+    local function expand(key,title)
+        line(p,(plan.open==key and "− " or "+ ")..title,function()
+            if plan.open==key then plan.open=nil else plan.open=key end
+            E.refresh()
+        end)
+        return plan.open==key
+    end
+    if #plan.removed>0 and expand("removed","Удалить ресурсы • "..#plan.removed) then
+        for _,name in ipairs(plan.removed) do line(p,name) end
+    end
+    for _,text in ipairs(plan.kept) do line(p,"Сохранится • "..text) end
+    for _,text in ipairs(plan.changes) do line(p,text) end
+    if #plan.conflicts==0 then
+        return line(p,"Да, удалить",function()
+            if E.confirm==plan then E.change(P.CommitDelete,false,plan) end
+        end,true)
+    end
+    line(p,"Требуют решения • "..#plan.conflicts)
+    local groups={}
+    for i,r in ipairs(plan.conflicts) do
+        groups[r.owner]=groups[r.owner] or {}
+        table.insert(groups[r.owner],i)
+    end
+    for key,indices in pairs(groups) do
+        local first=plan.conflicts[indices[1]]
+        if expand(key,first.title.." • "..#indices) then
+            line(p,key)
+            local function resolve(i,action)
+                local nextPlan,err=P.ResolveDelete(plan,i,action)
+                if not nextPlan then return E.note(err) end
+                E.confirm=nextPlan
+                E.refresh(true)
+            end
+            if first.include then
+                line(p,"Нет других назначений")
+                line(p,"Включить граф в удаление",function() resolve(indices[1],"include") end)
+            end
+            for id,path in pairs(first.users) do line(p,path..".graphId • "..id) end
+            if next(first.users) then
+                line(p,"Отвязать эти Behavior • предпросмотр",function() resolve(indices[1],"detach") end)
+            end
+            for _,index in ipairs(indices) do
+                local i=index
+                local r=plan.conflicts[i]
+                line(p,r.label)
+                line(p,r.node.." → "..r.target)
+                line(p,"Показать • "..r.field,function()
+                    E.returnDelete,E.confirm=plan.id,nil
+                    E.refresh()
+                    E.showDependency(r)
+                end)
+                if next(r.options) then
+                    line(p,"Выбрать замену…",function() plan.pick=i E.refresh() end)
+                    if plan.pick==i then
+                        for id,path in pairs(r.options) do
+                            local replacement=id
+                            line(p,path.." • "..id,function() resolve(i,replacement) end)
+                        end
+                    end
+                else line(p,"Обязательное поле • нет замены") end
+            end
+        end
+    end
+end
+
 function E.inspect(p)
+    if E.returnDelete then
+        local id=E.returnDelete
+        line(p,"Пересчитать удаление",function() E.requestDelete(id) end)
+    end
     local o,s,id=E.object,E.scene,E.id
     if E.templateHeader(p) then return end
     if not s then return line(p,"Выберите строку или нажмите + Сцена") end
@@ -162,6 +255,7 @@ function E.inspect(p)
     line(p,(o and "Объект" or "Сцена").." • "..id..(E.locked and " • служебная" or ""))
     if E.confirm then
         E.escape:Show()
+        if not E.template then return review(p,entry,E.confirm) end
         line(p,"Удалить "..entry.name.." ?")
         line(p,"Затронуто объектов • "..count(entry))
         line(p,"Да, удалить",function() E.change(o and P.RemoveObject or P.RemoveScene,false,id) end,true)
@@ -206,7 +300,9 @@ function E.inspect(p)
             E.menu="parent" E.refresh(true) E.escape:Show()
         end)
     end
-    line(p,"|cffffab96Удалить "..(o and "объект" or "сцену"),function() E.confirm=id E.refresh(true) end)
+    line(p,"|cffffab96Удалить "..(o and "объект" or "сцену"),function()
+        if E.template then E.confirm=id E.refresh(true) else E.requestDelete(id) end
+    end)
     if o then E.components(p,o) end
     if not E.template then E.resources(p,o) end
 end

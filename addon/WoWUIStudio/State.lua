@@ -183,6 +183,10 @@ end
 
 -- Owned cells survive execution plan replacement. No frames or component instances.
 local scopes={}
+function S.Checkpoint()
+    local before=scopes
+    return function() scopes=before end
+end
 function S.Sync(idx)
     local keep={}
     local function ensure(id,o)

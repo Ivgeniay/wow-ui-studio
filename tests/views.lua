@@ -218,7 +218,7 @@ assert(V.Inspect(view).count==0 and V.Inspect(view).capacity==7)
 assert(P.Get().templates[tId].objects[2].parentId==t.objects[1].id)
 assert(P.Get().nextId==serialized.nextId)
 edit()
-assert(w.Command("viewdemo remove"))
+assert(P.ViewLab(scene.id))
 assert(#P.Get().scenes==1 and not next(P.Get().templates))
 local db=WoWUIStudioDB
 db.project.schemaVersion,db.project.templates=6,nil

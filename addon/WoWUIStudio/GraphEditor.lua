@@ -563,3 +563,12 @@ end
 function E.hideSnapshot()
     if monitor then monitor:Hide() end
 end
+
+function E.showDependency(r)
+    open(r.owner,next(r.users))
+    local v=E.graph
+    local n=G.Find(v.g,r.node)
+    v.selection,v.notice=n.id,r.label
+    v.view={x=20-n.position.x,y=20-n.position.y,zoom=1}
+    redraw()
+end

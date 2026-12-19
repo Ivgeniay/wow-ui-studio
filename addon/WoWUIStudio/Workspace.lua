@@ -161,6 +161,7 @@ function E.window(root,key,title)
 end
 function E.toggleWindow(key)
     local v=E.layout[key]
+    if key=="info" and E.confirm then E.cancel() end
     v.hidden=not v.hidden
     if not v.hidden then E.raise(key) elseif key=="info" then E.blur() end
     place(key)

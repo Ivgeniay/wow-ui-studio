@@ -16,6 +16,7 @@ Builtins.lua
 Visuals.lua
 Input.lua
 Storage.lua
+Delete.lua
 Graph.lua
 Nodes.lua
 State.lua

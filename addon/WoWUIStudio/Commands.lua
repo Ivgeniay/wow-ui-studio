@@ -111,7 +111,7 @@ function studio.Command(message)
        #o.components ~= 1 or o.components[1].id ~= "wuis-position" then
         return "Конфликт ID Smoke"
     end
-    local operations = {load=R.LoadScene, unload=R.UnloadScene, remove=P.RemoveScene}
+    local operations = {load=R.LoadScene, unload=R.UnloadScene, remove=studio.RemoveSystemScene}
     if operations[action] then
         local ok, reason = operations[action](id)
         if not ok then return nil, reason end
