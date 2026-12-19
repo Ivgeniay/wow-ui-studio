@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "tasks/WUIS_Editor_Concept.html"
+        ],
+        "createdAt": "2026-12-19T22:09:31.061Z",
+        "reason": "Codex review: Chrome computed inherited light foreground on all six flagged concept surfaces, minimum measured ratio 5.00:1. Detector assumed black."
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "tasks/WUIS_Editor_Concept.html"
+        ],
+        "createdAt": "2026-12-19T22:09:31.079Z",
+        "reason": "Codex review: Chrome computed 13px of padding on all four sides of the concept dialog."
+      }
+    ]
+  }
+}
