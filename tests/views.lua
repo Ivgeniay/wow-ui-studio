@@ -207,6 +207,16 @@ cycle()
 local warm=cycle()
 for i=1,10 do local current=cycle() assert(current==warm,current.." vs "..warm) end
 print("unloaded/loaded total Frame ScrollFrame FontString Texture StatusBar scripts pending owners subscriptions",warm)
+assert(w.Storage.Save())
+local serialized=WoWUIStudioDB.project
+assert(mock.boot())
+w=WoWUIStudio
+P,R,S,V,A,E=w.Project,w.Runtime,w.State,w.Views,w.GraphRuntime,w.Editor
+E.select=function() end
+run()
+assert(V.Inspect(view).count==0 and V.Inspect(view).capacity==7)
+assert(P.Get().templates[tId].objects[2].parentId==t.objects[1].id)
+assert(P.Get().nextId==serialized.nextId)
 edit()
 assert(w.Command("viewdemo remove"))
 assert(#P.Get().scenes==1 and not next(P.Get().templates))
