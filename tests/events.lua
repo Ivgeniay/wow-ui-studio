@@ -134,9 +134,10 @@ assert(R.LoadScene(scene))
 local rev,db=P.Revision(),WoWUIStudioDB.project
 local hits,expected,maxDelay,start=E.parsed,{},0,os.clock()
 local scans=E.scans
-local copy,large=w.Model.copy,0
+local copy,large,copiedRows=w.Model.copy,0,0
 w.Model.copy=function(v,...)
     if type(v)=="table" and v["0x1"] then large=large+1 end
+    if type(v)=="table" and v[dmg] then copiedRows=copiedRows+1 end
     return copy(v,...)
 end
 mock.combat(true)
@@ -164,6 +165,7 @@ mock.combat(false)
 w.Model.copy=copy
 local elapsed=os.clock()-start
 assert(E.parsed-hits==6000 and large==0 and E.scans-scans==60)
+assert(copiedRows==12000,copiedRows)
 assert(P.Revision()==rev and db==WoWUIStudioDB.project)
 local rows,version=read(stats)
 assert(version==6000 and not rows.NPC and read(groups)==60,A.Report(collector))
@@ -212,3 +214,43 @@ assert(P.SetComponentProperties(collector,{graphId=""}))
 assert(not read(localCount,collector))
 assert(R.UnloadScene(scene) and S.Stats()==0)
 print("Events, roster, scopes and overflow OK")
+
+-- Exercise public registry contracts with the real mock native callback.
+local stops,received={},{}
+local function listen(kind)
+    local stop=G.events["On."..kind].subscribe({},function(p) received[#received+1]=p end)
+    stops[#stops+1]=stop
+end
+for _,kind in ipairs({"CombatStarted","CombatEnded","GroupChanged","SpellCast","AuraApplied","AuraRemoved","Damage","Heal"}) do listen(kind) end
+fire("PLAYER_ENTERING_WORLD")
+assert(#received==0)
+fire("PLAYER_REGEN_DISABLED")
+fire("PLAYER_REGEN_ENABLED")
+assert(#received==2 and received[1].value and received[2].value==false)
+assert(w.GameData.Stats().observations==1)
+local function query(key,guid)
+    return G.defs["Group."..key].evaluate(function() return guid end)
+end
+assert(query("Count").value==1 and query("ContainsGuid","0x1").value)
+party={"0x2"} fire("PARTY_MEMBERS_CHANGED")
+local before=received[3]
+assert(before.countChanged and before.newCount==2 and before.previous[1].Guid=="0x1")
+party={"0x3"} fire("PARTY_MEMBERS_CHANGED")
+assert(not received[4].countChanged and before.value[2].Guid=="0x2" and query("Members").value[2].Guid=="0x3")
+assert(not query("ContainsGuid","0x2").value)
+log("SWING_DAMAGE","0x1",1,-1,1,nil,nil,nil,false)
+log("SWING_DAMAGE","0x1",1,-1,1,nil,nil,nil,false)
+assert(received[5]~=received[6] and not received[5].SpellIDAvailable and received[5].Overkill==0)
+assert(received[6].CriticalAvailable and received[6].Critical==false)
+log("SPELL_PERIODIC_HEAL",nil,123,"Heal",2,4,0,nil,true)
+assert(received[7].Critical and received[7].EffectiveAmount==4 and not received[7].SourceIsGroupMemberAvailable)
+log("SPELL_HEAL","0x1",123,"Heal",2,4)
+assert(not received[8].EffectiveAmountAvailable and received[8].Amount==4)
+for _,sub in ipairs({"SPELL_CAST_SUCCESS","SPELL_AURA_APPLIED","SPELL_AURA_REMOVED"}) do
+    log(sub,"0x1",123,"Cast",1)
+    assert(received[#received].Subevent==sub and received[#received].SpellID==123)
+end
+assert(#received==11)
+for _,stop in ipairs(stops) do stop() end
+assert(w.GameData.Stats().subscriptions==0 and E.refs==0)
+print("Transition and availability contracts OK")

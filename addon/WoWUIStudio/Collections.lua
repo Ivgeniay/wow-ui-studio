@@ -13,7 +13,7 @@ local function variable(d,data,g,c)
     local v,owner=S.Variable(data,g,c.var)
     S.Default(data,v.type)
     assert(v.version==1 and S.Check(data,v.type,v.default),"variable default")
-    d.project,d.variable,d.owner=data,v,owner
+    d.project,d.variable,d.owner={records=data.records},v,owner
     d.scope=owner==g.id and "Instance" or "Scene"
     d.collection,d.element,d.keyType=S.Parts(v.type)
     return v.type
@@ -40,8 +40,14 @@ for _,key in ipairs({"Variable.Set","Variable.Reset","Map.Upsert","Map.Remove","
         if op=="Set" then d.inputs.value=t end
         if op=="Upsert" or op=="Append" then d.inputs.value=d.element end
         if op=="Upsert" or op=="Remove" then d.inputs.key=d.keyType or N end
-    end,run=function(_,get,p)
-        S.Write(p,op,get("key"),get("value"))
+    end,run=function(ctx,get,p)
+        local value=get("value")
+        if op=="Set" and p.d.collection then
+            local cost=0
+            for _ in pairs(value) do cost=cost+1 end
+            ctx.work(cost*4)
+        end
+        S.Write(p,op,get("key"),value)
         return "next"
     end})
 end
@@ -51,7 +57,7 @@ for _,op in ipairs({"Create","GetField","WithField"}) do
     define("Record."..op,{fields=fields,resolve=function(d,data,g,c)
         local r=assert(S.Record(data,c.kind),"record")
         d.default=S.Default(data,c.kind)
-        d.project=data
+        d.project={records=data.records}
         d.outputs.value=c.kind
         if op~="Create" then
             local t=assert(r.fields[c.field],"field").type
@@ -116,6 +122,8 @@ for _,key in ipairs({"Map.HasKey","Map.Get","Map.Count","Map.Values","Map.Keys",
             return {found=true,value=a[k]}
         elseif op=="Count" then
             if category=="List" then return {value=#a} end
+            local owner=p.data and p.data.source.node.cell
+            if owner and owner.value==a then return {value=owner.count} end
             local n=0
             for _ in pairs(a) do n=n+1 end
             ctx.work(n)

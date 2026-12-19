@@ -26,6 +26,7 @@ local a=S.Default(data,child)
 assert(a[nested][b]==false and a[nested][n]==3)
 local value=S.With(data,row,a[nested],n,0)
 assert(value[n]==0 and a[nested][n]==3)
+assert(S.GetField(data,row,value,b)==false)
 assert(not S.Check(data,row,{[n]=1,[t]=""}))
 assert(not S.Check(data,"List<Number>",{0/0}))
 assert(not S.Check(data,"Map<String,Number>",{1}))
@@ -146,6 +147,17 @@ for i=1,S.limit do S.Write(dict,"Upsert",i,false) end
 assert(not pcall(S.Write,dict,"Upsert",S.limit+1,true))
 S.Write(dict,"Clear")
 assert(dict.cell.count==0)
+local seq={cell={value={},type=list,count=0,version=0,listeners={}},
+    d={collection="List",element="Number",project=data,variable={default={}}}}
+local source={3,2,1}
+S.Write(seq,"Set",nil,source)
+source[1]=100
+assert(seq.cell.value[1]==3)
+assert(not pcall(S.Write,seq,"Remove",4))
+S.Write(seq,"Remove",2)
+assert(seq.cell.value[2]==1 and seq.cell.count==2)
+local asc=evaluate("List.Sort",{kind=list},{source=seq.cell.value}).value
+assert(asc[1]==1 and seq.cell.value[1]==3)
 print("Defaults, records, collections, ForEach, no-op and feedback OK")
 
 -- Run the optional editable example on a fresh project.

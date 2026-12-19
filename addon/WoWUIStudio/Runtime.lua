@@ -173,7 +173,10 @@ function R.Relayout()
             failure = id..": "..tostring(err)
         end
     end
-    if failure then return studio.CoreError(failure) end
+    if failure then
+        if studio.GraphRuntime then studio.GraphRuntime.Sync() end
+        return studio.CoreError(failure)
+    end
     return true
 end
 

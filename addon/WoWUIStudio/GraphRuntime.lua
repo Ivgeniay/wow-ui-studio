@@ -255,7 +255,7 @@ function A.Sync(idx)
     if w.Editor and w.Editor.open then return end
     for _,i in pairs(live) do
         local g=idx.project.graphs[i.graph]
-        local keep=g and i.version==g.generation
+        local keep=g and idx.components[i.id] and idx.components[i.id].properties.graphId==i.graph and i.version==g.generation
         for id,gen in pairs(i.dependencies) do if R.Generation(id)~=gen then keep=false end end
         if not keep then release(i) end
     end
@@ -310,7 +310,6 @@ function A.Report(id)
             for key,n in pairs(i.drops) do table.insert(lines,"INCOMPLETE "..key.." dropped="..n) end
             if id then
                 w.State.Report(lines,data,i.scene)
-
             end
             if i.error then table.insert(lines,i.error) end
             if id then

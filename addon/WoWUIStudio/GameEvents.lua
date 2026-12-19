@@ -109,7 +109,7 @@ local function onEvent(_,event,stamp,sub,...)
         return
     end
     E.parsed=E.parsed+1
-    E.recent=sub.." "..(p.SourceGuid or "?").." → "..(p.DestGuid or "?").." "..tostring(p.Amount or "")
+    E.recent=p
     emit(kind,p)
 end
 local function register(event)
@@ -138,14 +138,16 @@ function E.Acquire(combat)
         if E.refs==0 then
             frame:UnregisterAllEvents()
             frame:SetScript("OnEvent",nil)
-            current,baseline=nil,nil
+            current,baseline,E.recent=nil,nil,nil
         end
     end
 end
 function E.Report()
+    local p=E.recent
+    local last=p and p.Subevent.." "..(p.SourceGuid or "?").." → "..(p.DestGuid or "?").." "..tostring(p.Amount or "") or ""
     return ("Roster=%s CLEU=%s parsed=%d rejected=%d membership?=%d %s %s"):format(
         current and #current.list or "Unavailable",combatRefs>0 and "listening" or "off",E.parsed,E.rejected,E.unknown,
-        E.missing and "Unavailable "..E.missing or "",E.last or "").."\n"..(E.recent or "")
+        E.missing and "Unavailable "..E.missing or "",E.last or "").."\n"..last
 end
 local function event(kind,ports)
     local outputs={exec=X}

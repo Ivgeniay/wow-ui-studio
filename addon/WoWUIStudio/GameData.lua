@@ -186,7 +186,7 @@ local function invalidate(self,event,unit)
     for _,o in pairs(observations) do
         if o.events[event] and (not unit or not event:match("^UNIT_") or event=="UNIT_PET"
             or unit==o.params.unit or o.key=="Target.IsHostile") then
-            if o.key=="Player.InCombat" then
+            if o.key=="Player.InCombat" and (event=="PLAYER_REGEN_DISABLED" or event=="PLAYER_REGEN_ENABLED") then
                 for token in pairs(o.listeners) do
                     if token.transition then token.transition(event=="PLAYER_REGEN_DISABLED") end
                 end

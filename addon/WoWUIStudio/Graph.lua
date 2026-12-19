@@ -222,10 +222,10 @@ function G.View(id,x,y,z)
         g.view.zoom=z
     end,true)
 end
-local function connect(g,allocate,a,out,b,input,replace)
+local function connect(g,allocate,a,out,b,input,replace,project)
     local src,dst=assert(G.Find(g,a)),assert(G.Find(g,b))
     local def=assert(G.defs[src.type])
-    if def.resolve then def=w.State.Resolve(w.Project.Get(),g,src) end
+    if def.resolve then def=w.State.Resolve(project,g,src) end
     assert(def.version==src.version and assert(G.defs[dst.type]).version==dst.version,"unsupported")
     for i=#g.edges,1,-1 do
         local e=g.edges[i]
@@ -236,33 +236,33 @@ local function connect(g,allocate,a,out,b,input,replace)
     end
     local id=allocate()
     table.insert(g.edges,{id=id,from=a,out=out,to=b,input=input})
-    compile(g,true)
+    compile(g,true,project)
     return id
 end
 function G.Link(id,a,out,b,input,replace)
-    return edit(id,function(g,alloc) return connect(g,alloc,a,out,b,input,replace) end)
+    return edit(id,function(g,alloc,_,idx) return connect(g,alloc,a,out,b,input,replace,idx.project) end)
 end
 function G.Add(id,key,values,x,y,link)
-    return edit(id,function(g,alloc)
+    return edit(id,function(g,alloc,_,idx)
         local d=assert(G.defs[key],"unknown type")
         local c=config(d,values)
         validate(d,c)
         local n={id=alloc(),type=key,version=d.version,config=c,position=position(x or 0,y or 0)}
         assert(#g.nodes<G.maxNodes,"node limit")
         table.insert(g.nodes,n)
-        if d.resolve then compile(g,true) end
-        if link then connect(g,alloc,link.from,link.out,n.id,link.input) end
+        if link then connect(g,alloc,link.from,link.out,n.id,link.input,false,idx.project)
+        elseif d.resolve then compile(g,true,idx.project) end
         return n.id
     end)
 end
 function G.Configure(id,node,patch)
-    return edit(id,function(g)
+    return edit(id,function(g,_,_,idx)
         local n=assert(G.Find(g,node))
         local d=assert(G.defs[n.type])
         assert(n.version==d.version,"unsupported version")
         for k,v in pairs(patch) do n.config[k]=copy(v) end
         validate(d,n.config)
-        if d.resolve then compile(g,true) end
+        if d.resolve then compile(g,true,idx.project) end
     end)
 end
 function G.Remove(id,item)

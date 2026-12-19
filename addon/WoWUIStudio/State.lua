@@ -1,5 +1,6 @@
 local w=WoWUIStudio
-local G,copy=w.Graph,w.Model.copy
+local G=w.Graph
+local function copy(v) return w.Model.copy(v) end
 local declare=G.Declare
 G.Declare=nil
 local S={limit=512,builtins={}}
@@ -68,6 +69,10 @@ function S.Check(data,t,v)
     end
     return key~=nil or n==#v
 end
+function S.GetField(data,t,r,id)
+    assert(S.Record(data,t).fields[id] and valid(data,t,r,0),"invalid field")
+    return copy(r[id])
+end
 function S.With(data,t,r,id,value)
     local f=assert(S.Record(data,t).fields[id])
     assert(valid(data,t,r,0) and valid(data,f.type,value,0),"invalid field")
@@ -124,7 +129,8 @@ end
 function S.Usage(data,id)
     local refs={}
     local function use(t,ref)
-        local _,v=S.Parts(t or "")
+        if type(t)~="string" then return end
+        local _,v=S.Parts(t)
         if v==id then refs[#refs+1]=ref end
     end
     for _,r in pairs(data.records) do for _,f in pairs(r.fields) do use(f.type,f.id) end end
