@@ -135,12 +135,12 @@ function V.Flush()
 end
 function V.Scroll(id,delta)
     local v=active[id]
-    if not v or not v.ready or v.props.overflow~="Scroll" then return end
+    if not v or not v.ready or v.props.overflow~="Scroll" or not v.list or #v.list<=#v.slots then return end
     v.offset=v.offset-delta
     safe(v,render)
 end
 local function reset(v)
-    if v.stop then v.stop() v.stop=nil end
+    if v.stop then v.stop() v.stop,v.listener=nil,nil end
     dirty[v],v.list,v.keys,v.offset,v.version,v.error=nil,nil,nil,0,0,nil
     if v.ready then safe(v,render) end
 end
@@ -188,7 +188,11 @@ local function prepare(v,idx)
             clip:SetAllPoints(f)
             clip.content=CreateFrame("Frame",nil,clip)
             clip:SetScrollChild(clip.content)
-            clip.label=clip:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+            local badge=CreateFrame("Frame",nil,clip)
+            badge:SetAllPoints(clip)
+            badge:SetFrameLevel(clip:GetFrameLevel()+80)
+            badge:EnableMouse(false)
+            clip.label=badge:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
             clip.label:SetPoint("BOTTOMRIGHT",clip,"BOTTOMRIGHT",-2,2)
         end
         v.clip=clip
@@ -197,7 +201,7 @@ local function prepare(v,idx)
         reserve(v,plan,count)
         clip:UpdateScrollChildRect()
         clip:EnableMouseWheel(p.overflow=="Scroll")
-        clip:SetScript("OnMouseWheel",function(_,d) V.Scroll(v.id,d) end)
+        clip:SetScript("OnMouseWheel",function(_,d) if active[v.id]==v then V.Scroll(v.id,d) end end)
         clip:Show()
         v.rect,v.generation,v.ready,v.kind,v.data=r,t.generation,true,t.itemType,{records=idx.project.records}
         v.offset=offset
@@ -206,7 +210,10 @@ local function prepare(v,idx)
         end
     end
     if not w.Editor.open and p.variable~="" and not v.stop then
-        v.stop=S.Listen(v.scene,p.variable,function() dirty[v]=true end)
+        local listener
+        listener=function() if v.listener==listener then dirty[v]=true end end
+        v.listener=listener
+        v.stop=S.Listen(v.scene,p.variable,listener)
         dirty[v]=true
     end
 end
@@ -252,6 +259,18 @@ function V.Inspect(id)
     return {rows=rows,capacity=#v.slots,offset=v.offset,draws=v.draws,version=v.version,count=v.list and #v.list,
         pending=dirty[v]~=nil,subscribed=v.stop~=nil,error=v.error}
 end
+function V.Stats()
+    local stats={views=0,contexts=0,references=0,subscriptions=0,pending=0,slots=0}
+    for _,v in pairs(active) do
+        stats.views=stats.views+1
+        stats.slots=stats.slots+#v.slots
+        if dirty[v] then stats.pending=stats.pending+1 end
+        if v.stop then stats.subscriptions=stats.subscriptions+1 end
+        stats.references=stats.references+(v.list and #v.list or 0)
+        for _,s in ipairs(v.slots) do if s.context then stats.contexts=stats.contexts+1 end end
+    end
+    return stats
+end
 function V.Report(object)
     local lines={}
     for id,v in pairs(active) do
@@ -260,10 +279,10 @@ function V.Report(object)
             for _,s in ipairs(v.slots) do if s.context then table.insert(keys,tostring(s.context.Key)) end end
             local source=v.props.variable
             local _,writer=w.GraphRuntime.Free(id,"Items")
-            table.insert(lines,("%s/%s template=%s type=%s source=%s owner=%s version=%d count=%s range=%d..%d keys=%s active/free=%d/%d subscriptions=%d draws=%d pending=%s %s"):format(
+            table.insert(lines,("%s/%s template=%s type=%s source=%s owner=%s version=%d count=%s range=%d..%d keys=%s active/free=%d/%d subscriptions=%d draws=%d pending=%s geometry=%s %s"):format(
                 v.owner.id,id,v.props.templateId,tostring(v.kind),source=="" and "Graph" or source,writer and writer:gsub("^owner ","") or (v.stop and "Scene" or "-"),
                 v.version,v.list and #v.list or "unavailable",#keys>0 and v.offset+1 or 0,v.offset+#keys,table.concat(keys,","),
-                #keys,#v.slots-#keys,v.stop and 1 or 0,v.draws,tostring(dirty[v]~=nil),v.error or ""))
+                #keys,#v.slots-#keys,v.stop and 1 or 0,v.draws,tostring(dirty[v]~=nil),InCombatLockdown() and "locked" or v.ready and "ready" or "unavailable",v.error or ""))
         end
     end
     return #lines>0 and table.concat(lines,"\n") or "Нет активных CollectionView"

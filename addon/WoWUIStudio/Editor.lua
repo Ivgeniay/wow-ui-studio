@@ -37,7 +37,7 @@ local function scroll(f,dy)
 end
 local function dispatch(f)
     leave()
-    if f.run and not E.peek then f.run() end
+    if f.run and not E.peek and (f.layoutSelector or E.guardForm(f.run)) then f.run() end
 end
 local function escape()
     if E.optionsOpen then return E.hideOptions() end
@@ -122,7 +122,7 @@ function E.button(panel,x,width,title,run,selected)
     f:SetScript("OnMouseUp",nil)
     f:SetScript("OnClick",dispatch)
     if f.icon then f.icon:Hide() end
-    f.run,f.tip=run,title
+    f.run,f.tip,f.layoutSelector=run,title,nil
     f.text:SetText(title)
     if selected then tint(f,.04,.39,.45)
     elseif run then tint(f,.16,.23,.32)
@@ -213,6 +213,7 @@ function E.note(text)
 end
 
 function E.refresh(first)
+    E.pendingInputs,E.layoutDirty=nil,nil
     E.hideOptions()
     E.stopSample()
     E.closeGraph()
@@ -253,6 +254,7 @@ function E.cancel()
     E.refresh()
 end
 function E.select(id)
+    if not E.guardForm() then return end
     E.id,E.component,E.menu,E.confirm,E.draft=id,nil,nil,nil,nil
     local obj=E.idx.objects[id]
     while obj do
@@ -272,6 +274,7 @@ function E.change(fn,selectResult,...)
     end
     local draft
     if E.tool and fn==P.SetBinding then draft=E.draft end
+    E.pendingInputs,E.layoutDirty=nil,nil
     E.menu,E.confirm,E.draft=nil,nil,draft
     if selectResult then E.select(ok) else E.refresh() end
 end
@@ -287,6 +290,7 @@ local function resume()
 end
 function E.close(combat)
     if not E.open then return "Play" end
+    E.pendingInputs,E.layoutDirty=nil,nil
     E.hideOptions()
     E.leaveTemplate()
     E.closeGraph()

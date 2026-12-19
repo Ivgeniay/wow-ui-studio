@@ -92,6 +92,7 @@ local function up(_,mouse)
     E.stopTree()
     if not d.active then return E.select(d.id) end
     if not target then return E.cancel() end
+    if not E.guardForm() then return end
     local ok,err=E.execute(P.MoveObject,d.id,target,zone)
     if ok then
         if zone=="child" or zone=="root" then E.fold[target]=nil end

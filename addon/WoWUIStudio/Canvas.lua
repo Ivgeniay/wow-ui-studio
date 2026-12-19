@@ -63,6 +63,7 @@ local function down(f,mouse)
     if mouse=="LeftButton" and E.pickObject(id,"Canvas") then return end
     if E.peek or E.moving then return end
     if E.id~=id then E.select(id) return end
+    if not E.guardForm() then return end
     if E.managed(id) then return E.note("Положение задаёт Layout") end
     if E.locked or mouse~="LeftButton" or not E.object then return end
     local g=R.Geometry(id)

@@ -428,17 +428,23 @@ function S.EditDraft(t,fn,...)
     if not result then return nil,err end
     return result,nil,copy
 end
+local showingDraft
 function S.ShowDraft(t)
     return guarded(function()
         local index=M.index(project)
         assert(not index.ids["template-preview"],"ID template-preview занят")
         for id in pairs(index.ids) do assert(not id:match("^row%-%d+$"),"ID "..id.." занят") end
         local plan=studio.Templates.plan(project,t)
-        return assert(apply("template-preview",plan.order))
+        assert(apply("template-preview",plan.order))
+        showingDraft=true
+        return true
     end)
 end
 function S.CloseDraft()
-    if R.IsSceneLoaded("template-preview") and not InCombatLockdown() then apply("template-preview") end
+    if showingDraft and not InCombatLockdown() then
+        apply("template-preview")
+        showingDraft=nil
+    end
 end
 function P.SetRow(id,key,b)
     if not draft then return fail("Откройте шаблон") end

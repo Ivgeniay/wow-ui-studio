@@ -61,6 +61,7 @@ local function selectField(p,title,list,value,set)
     for _,pair in ipairs(list) do if pair[1]==value then label=pair[2] end end
     local b
     b=button(p,5,316,title.." • "..label.."  >",function() options(b,list,value,set) end,true)
+    b.layoutSelector=E.renderLayout
     p.y=p.y+28
 end
 local function input(p,title,value)
@@ -84,6 +85,27 @@ function E.leaveTemplate()
     if not E.template then return end
     w.Storage.CloseDraft()
     E.template,E.id,E.treeRev,E.component,E.draft=nil,E.previous,nil,nil,nil
+end
+-- Keep complex forms atomic. A selector may refresh its own draft only.
+local function watch(box,action)
+    local before=box:GetText()
+    E.pendingInputs=E.pendingInputs or {}
+    table.insert(E.pendingInputs,{box=box,before=before,action=action})
+end
+E.watchDraft=watch
+function E.guardForm(action)
+    if action==E.cancel or E.optionsOpen or not E.open then return true end
+    for _,entry in ipairs(E.pendingInputs or {}) do
+        if entry.box:GetText()~=entry.before and action~=entry.action then
+            E.note("Черновик • примените правку или нажмите Esc")
+            return false
+        end
+    end
+    if E.layoutDirty and action~=E.apply then
+        E.note("Черновик размещения • Применить или Esc")
+        return false
+    end
+    return true
 end
 local function open(id)
     local t=P.Get().templates[id]
@@ -159,6 +181,7 @@ function E.resources(p,o)
     end
 end
 function E.layoutForm(p,c)
+    E.renderLayout=true
     local fields=w.Components.GetType(c.type).fields
     local d=E.draft or w.Model.copy(c.properties)
     E.draft=d
@@ -208,7 +231,10 @@ function E.layoutForm(p,c)
             pick(key,items)
         elseif f then boxes[key]=input(p,f.label,d[key]) end
     end
+    E.renderLayout=nil
     E.apply=function() collect() E.change(P.SetComponentProperties,false,c.id,d) end
+    for k,value in pairs(d) do if c.properties[k]~=value then E.layoutDirty=true end end
+    for _,box in pairs(boxes) do watch(box,E.apply) end
     line(p,"Применить",E.apply,true)
     line(p,"Отмена",E.cancel)
     if c.type=="CollectionView" then
@@ -261,7 +287,7 @@ function E.rowForm(p,c)
                     end
                     E.change(P.SetRow,false,c.id,key,patch)
                 end
-                for _,box in pairs(boxes) do box:SetScript("OnEnterPressed",apply) end
+                for _,box in pairs(boxes) do watch(box,apply) box:SetScript("OnEnterPressed",apply) end
                 line(p,"Применить формат • "..key,apply,true)
             end
         end

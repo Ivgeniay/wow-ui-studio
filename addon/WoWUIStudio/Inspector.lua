@@ -30,12 +30,13 @@ local function form(p,c)
     local fields=w.Components.GetType(c.type).fields
     local draft=E.draft or w.Model.copy(c.properties)
     E.draft=draft
-    local readers={}
+    local readers,inputs={},{}
     local function collect()
         for _,read in ipairs(readers) do read() end
     end
     local function input(target,key,x,width,multi,numeric)
         local box=E.box(p,x,width,target[key],multi)
+        inputs[#inputs+1]=box
         readers[#readers+1]=function()
             local value=box:GetText()
             target[key]=numeric and tonumber(value) or value
@@ -173,6 +174,7 @@ local function form(p,c)
         end
         E.change(P.SetComponentProperties,false,c.id,draft)
     end
+    if E.template then for _,box in ipairs(inputs) do E.watchDraft(box,E.apply) end end
     button(p,5,155,"Применить",E.apply,true)
     button(p,164,157,"Отмена",E.cancel)
     p.y=p.y+32

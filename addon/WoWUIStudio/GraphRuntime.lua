@@ -133,6 +133,7 @@ local function dropped(i,key)
     i.drops[key]=(i.drops[key] or 0)+1
 end
 local function enqueue(i,p,payload)
+    if i.retired then return end
     if i.muted then return dropped(i,p.d.key) end
     local latest=p.d.latest
     if latest and i.latest[p] then
@@ -158,6 +159,7 @@ local function enqueue(i,p,payload)
     else push(i,e) end
 end
 local function release(i)
+    i.retired=true
     live[i.id]=nil
     for n=#delayed,1,-1 do if delayed[n].instance==i then table.remove(delayed,n) end end
     for _,stop in ipairs(i.cleanup) do stop() end

@@ -32,6 +32,11 @@ info("+ Компонент")
 info("CollectionView")
 info("Шаблон • —  >")
 option("Sample / "..t.id)
+local size=E.info.pools.EditBox[2]
+size:SetText("0")
+size.scripts.OnEnterPressed(size)
+assert(E.object.components[2].properties.templateId=="")
+size:SetText("30")
 info("Применить")
 info("Пример ×3")
 local c=E.object.components[2]
