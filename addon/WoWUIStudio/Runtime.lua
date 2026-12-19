@@ -203,3 +203,9 @@ function R.Geometry(id)
         rect=studio.Model.copy(r),base=studio.Model.copy(obj.base),actual=actual,
         level=surface:GetFrameLevel(),active=obj.active}
 end
+
+function studio.SetVisible(id,visible)
+    local e=components[id]
+    if not e or not e.active then return end
+    if visible then e.instance.frame:Show() else e.instance.frame:Hide() end
+end

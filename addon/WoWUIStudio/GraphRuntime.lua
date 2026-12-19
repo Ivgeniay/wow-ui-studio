@@ -1,4 +1,6 @@
 local w=WoWUIStudio
+local setVisible=w.SetVisible
+w.SetVisible=nil
 local G,R,B=w.Graph,w.Runtime,w.Bindings
 local A={limit=256,depth=48,capacity=32,stream=512,budget=1024,history=32}
 w.GraphRuntime=A
@@ -173,13 +175,34 @@ local function release(i)
                 if owners[id][k]==i.id then owners[id][k],removed[k]=nil,true end
             end
             if not next(owners[id]) then owners[id]=nil end
-            if removed.Items then w.Views.Release(id) else B.Release(id,removed) end
+            if removed.Visible then setVisible(id,true)
+            elseif removed.Items then w.Views.Release(id)
+            elseif not removed.Scroll then B.Release(id,removed) end
         end
     end
 end
 function A.Free(id,k)
     local owner=owners[id] and owners[id][k]
     if owner then return nil,"owner Behavior "..owner end
+    return true
+end
+-- Anchors follow the parent tree. Check both directions even for disabled controls.
+local function safePanel(idx,id)
+    local obj=idx.owner[id]
+    if not obj then return false end
+    local function ancestor(a,b)
+        while b do
+            if a==b then return true end
+            b=idx.objects[b.parentId]
+        end
+    end
+    for _,other in ipairs(idx.owner[obj.id].objects) do
+        for _,c in ipairs(other.components) do
+            if c.type=="SecureAction" or c.type=="KeyBinding" then
+                if ancestor(obj,other) or ancestor(other,obj) then return false end
+            end
+        end
+    end
     return true
 end
 local function resolve(idx,obj,p)
@@ -208,7 +231,10 @@ function A.Check(idx,obj,g,instance)
                 local c=resolve(idx,obj,p)
                 if instance then instance.dependencies[c.id]=assert(R.Generation(c.id),"Unavailable "..c.id) end
                 for _,k in ipairs(p.d.writes or {}) do
-                    if k=="Items" then
+                    if p.d.panel then
+                        assert(safePanel(idx,c.id),"SecureAction • связанная ветвь")
+                        assert(k~="Scroll" or c.properties.overflow=="Scroll","View • нужен Scroll")
+                    elseif k=="Items" then
                         local t=idx.project.templates[c.properties.templateId]
                         assert(c.properties.variable=="","Items • владелец Scene List "..c.id)
                         assert(t and p.c.kind=="List<"..t.itemType..">","Items • несовместимый шаблон "..c.id)
@@ -267,6 +293,9 @@ function A.Sync(idx)
         local g=idx.project.graphs[i.graph]
         local keep=g and idx.components[i.id] and idx.components[i.id].properties.graphId==i.graph and i.version==g.generation
         for id,gen in pairs(i.dependencies) do if R.Generation(id)~=gen then keep=false end end
+        for target,fields in pairs(i.claims) do
+            if (fields.Visible or fields.Scroll) and not safePanel(idx,target) then keep=false end
+        end
         if not keep then release(i) end
     end
     failed={}

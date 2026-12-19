@@ -309,3 +309,23 @@ function V.Sample(t,data,frame,n)
     local ok,err=preview(sample,n)
     assert(ok,err)
 end
+
+-- Both operations affect only prepared, active UI. Layout keeps the reserved rectangle.
+function V.ScrollTo(id,index)
+    local v=assert(active[id],"View inactive")
+    assert(v.ready and v.props.overflow=="Scroll","View • нужен Scroll")
+    if dirty[v] then V.Flush() end
+    v.offset=math.max(0,math.floor(index)-1)
+    assert(safe(v,render))
+end
+local function action(key,component,field,kind,default,apply)
+    w.Graph.Register(key,{category="UI",inputs={enter="Exec",value=kind},outputs={next="Exec"},
+        fields={target={type="ComponentRef",component=component},value={type=kind,default=default}},
+        literal={value=true},writes={field},panel=true,
+        run=function(_,get,p)
+            apply(p.target,get("value"))
+            return "next"
+        end})
+end
+action("UI.Visible","Transform","Visible","Boolean",true,w.SetVisible)
+action("UI.ScrollTo","CollectionView","Scroll","Number",1,V.ScrollTo)

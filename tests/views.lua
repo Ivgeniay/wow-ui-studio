@@ -138,6 +138,11 @@ for _,n in ipairs({0,1,5,6,40,65,512}) do
         local last=v.rows[#v.rows].context
         assert(last.Key=="k"..n and last.FirstItem[key]=="k1" and last.Index==n)
     end
+    V.ScrollTo(view,-12)
+    assert(V.Inspect(view).offset==0)
+    V.ScrollTo(view,4.7)
+    assert(V.Inspect(view).offset==math.max(0,math.min(3,n-5)))
+    V.ScrollTo(view,9999)
     assert(#mock.frames()==count)
     print("items / visible / reserved",n,#v.rows,v.capacity)
 end
