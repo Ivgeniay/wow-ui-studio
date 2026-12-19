@@ -284,6 +284,7 @@ function E.change(fn,selectResult,...)
 end
 
 local function resume()
+    if w.Shapes.compare then w.Shapes.compareLab(false) end
     w.Shapes.hidePreview()
     E.pending=nil
     w.Storage.CloseDraft()

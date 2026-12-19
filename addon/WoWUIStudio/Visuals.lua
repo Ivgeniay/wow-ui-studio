@@ -37,6 +37,11 @@ B.define("Texture", {
     sourceType=field("Источник","path",{enum={"path","spell","asset"}}), path=field("Путь",question),
     assetId=field("Ресурс",nil,{type="string",optional=true}),
     spellId=spell(), color=color("Цвет"),
+    uMin=field("uMin",0,{optional=true,min=0,max=1}),
+    uMax=field("uMax",1,{optional=true,min=0,max=1}),
+    vMin=field("vMin",0,{optional=true,min=0,max=1}),
+    vMax=field("vMax",1,{optional=true,min=0,max=1}),
+
     layer=field("Слой","ARTWORK",{enum={"BACKGROUND","BORDER","ARTWORK","OVERLAY"}})
 }, function(ctx, def)
     local p = def.properties
@@ -44,6 +49,7 @@ B.define("Texture", {
     image=visual(ctx, "wuisTexture", function(f) return f:CreateTexture(nil,p.layer) end,
         function(v)
             v:SetDrawLayer(p.layer)
+            if v.SetTexCoord then v:SetTexCoord(p.uMin or 0,p.uMax or 1,p.vMin or 0,p.vMax or 1) end
             image.warning=WoWUIStudio.Assets.Paint(v,p)
             v:SetVertexColor(unpack(p.color))
         end, function(v)
@@ -52,6 +58,7 @@ B.define("Texture", {
         end)
     return WoWUIStudio.Shapes.image(image,ctx.owner,p)
 end, function(p)
+    if (p.uMin or 0)>=(p.uMax or 1) or (p.vMin or 0)>=(p.vMax or 1) then return nil,"UV" end
     if p.sourceType=="asset" and (not p.assetId or #p.assetId>256) then return nil,"invalid assetId" end
     return p.path:match("^[%w_]+[\\/].+") and not p.path:find("[:%c]") and
         not p.path:find("..",1,true), "invalid WoW texture path"

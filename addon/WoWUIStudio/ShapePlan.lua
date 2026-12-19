@@ -1,5 +1,5 @@
 -- All coordinates here are rendered UI units, measured from the top left.
-local S={quality={Low=9,Normal=17,High=33},budget=576}
+local S={quality={Low=9,Normal=17,High=33,["Very High"]=65,Ultra=129,Auto=129},budget=576}
 WoWUIStudio.Shapes=S
 local min,max,sqrt,floor,ceil=math.min,math.max,math.sqrt,math.floor,math.ceil
 local function number(n)
@@ -17,7 +17,7 @@ end
 
 function S.plan(width,height,p,scale,pixel,cap)
     number(width) number(height) number(scale)
-    assert(number(pixel)>0 and number(cap)>=3 and cap%1==0 and cap<=33)
+    assert(number(pixel)>0 and number(cap)>=3 and cap%1==0 and cap<=129)
     local parts={}
     if width==0 or height==0 or scale==0 then return parts,false end
     local h,w=height,width
@@ -74,8 +74,14 @@ function S.plan(width,height,p,scale,pixel,cap)
     end
     -- Share one snapped cut across adjacent bands. Split at the two stroke edges.
     local cuts={0,h}
-    for i=1,nt do cuts[#cuts+1]=top*i/nt end
-    for i=1,nb do cuts[#cuts+1]=h-lower*i/nb end
+    local function cut(r,i,n)
+        local f=i/n
+        if cap<=33 or r<=n*pixel then return r*f end
+        -- Reserve a pixel per band, concentrate remaining samples at the poles.
+        return i*pixel+(r-n*pixel)*f*(.5+.5*f)
+    end
+    for i=1,nt do cuts[#cuts+1]=cut(top,i,nt) end
+    for i=1,nb do cuts[#cuts+1]=h-cut(lower,i,nb) end
     if stroke>0 then
         cuts[#cuts+1]=stroke
         cuts[#cuts+1]=h-stroke
@@ -92,4 +98,53 @@ function S.plan(width,height,p,scale,pixel,cap)
     end
     if stroke==0 and #parts<nt+nb+center then reduced=true end
     return parts,reduced,dx,dy,w,h
+end
+
+-- Nine slices share the same four cuts on each axis. A ring uses only
+-- corner quadrants and four solid rails. Its inner disk is inset by s.
+function S.slices(w,h,p,scale)
+    local limit=min(w,h)/2
+    local r=p.mode=="Capsule" and limit or min(limit,p.radius*scale)
+    local s=min(limit,p.stroke*scale)
+    if p.mode=="Rectangle" then r=0 end
+    if p.mode=="Rounded Rectangle" and p.separate then
+        if p.TL~=p.TR or p.BL~=p.BR or p.BL~=p.TL then return end
+        r=min(limit,p.TL*scale)
+    end
+    local disk=p.mode=="Circle" or p.mode=="Ellipse"
+    if disk then r=limit end
+    if s>0 and s<limit and (disk or math.abs(s-r*.15)>1e-8) then return end
+    local parts={}
+    local function add(x,y,z,b,border,file,u,v,l,t)
+        if z>x and b>y then
+            parts[#parts+1]={x=x,y=y,right=z,bottom=b,border=border,file=file,
+                u=u,v=v,l=l,t=t}
+        end
+    end
+    local a,b=4/128,124/128
+    if disk then
+        local x,y=0,0
+        if p.mode=="Circle" then x,y=w/2-r,h/2-r end
+        add(x,y,w-x,h-y,s==limit,"Disk",a,b,a,b)
+        return parts
+    end
+    local function grid(ring,d,border)
+        local xs,ys={d,r,w-r,w-d},{d,r,h-r,h-d}
+        local uv={a,.5,.5,b}
+        for i=1,3 do
+            for j=1,3 do
+                local x,y,z,k=xs[j],ys[i],xs[j+1],ys[i+1]
+                if i~=2 and j~=2 then
+                    add(x,y,z,k,border,ring and "Ring" or "Disk",uv[j],uv[j+1],uv[i],uv[i+1])
+                elseif not ring then add(x,y,z,k,border)
+                elseif i==1 then add(x,0,z,s,true)
+                elseif i==3 then add(x,h-s,z,h,true)
+                elseif j==1 then add(0,y,s,k,true)
+                elseif j==3 then add(w-s,y,w,k,true) end
+            end
+        end
+    end
+    if s>0 and s<limit then grid(true,0,true) else s=0 end
+    grid(false,s,p.stroke*scale>=limit)
+    return parts
 end

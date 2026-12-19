@@ -32,10 +32,10 @@ for _,n in ipairs({-1,0/0,math.huge}) do
 end
 assert(#S.plan(0,10,p,1,1,17)==0)
 math.randomseed(91)
-for i=1,24000 do
+for i=1,48000 do
     local x,y=math.random(1,800)/3,math.random(1,500)/4
     local pixel=({1,.8,1.25,2})[i%4+1]
-    local cap=({3,9,17,33})[i%4+1]
+    local cap=({3,9,17,33,65,129,129,65})[i%8+1]
     p.separate=i%2==1
     p.TL,p.TR,p.BL,p.BR=i%17,0,i%9,i%31
     local list=S.plan(x,y,p,.75,pixel,cap)
@@ -63,13 +63,13 @@ local border={mode="Rounded Rectangle",radius=20,stroke=3}
 local many={}
 for i=1,3 do many[i]={components={{type="Shape",enabled=true,properties=border}}} end
 assert(not pcall(S.capacity,many,32))
-print("24000 plans OK")
+print("48000 plans OK")
 local scene="scene-main"
 local parent=assert(P.CreateObject(scene,"Parent",nil,{scaleX=2}))
 local o=assert(P.CreateObject(scene,"Image",parent,{sizeDeltaX=128,sizeDeltaY=128}))
-assert(not P.AddComponent(o,"Mask"))
+assert(not P.AddComponent(o,"Mask",{quality="Normal"}))
 local texture=assert(P.AddComponent(o,"Texture",{color={.1,.2,.3,.5}}))
-local mask=assert(P.AddComponent(o,"Mask"))
+local mask=assert(P.AddComponent(o,"Mask",{quality="Normal"}))
 local shape=assert(P.AddComponent(o,"Shape",{stroke=3,fillColor={.2,.3,.4,.5}}))
 local function frame()
     for _,f in ipairs(mock.frames()) do if f.wuisTexture and f.wuisTexture.wuisImage then return f end end
@@ -178,6 +178,15 @@ E.select=function() end
 assert(w.Command("shapedemo create"))
 local lab=P.Get().scenes[2]
 assert(lab.shapeLab and P.Validate(P.Get()))
+assert(w.Command("shapedemo a") and w.Command("shapedemo b"))
+local warm=#mock.frames()
+for i=1,10 do assert(w.Command("shapedemo a") and w.Command("shapedemo b")) end
+assert(#mock.frames()==warm and S.report(""):find("Alpha"))
+local paint=w.Assets.Paint
+w.Assets.Paint=function(v,p,path) if path and tostring(path):find("Ring") then return "fail" end return paint(v,p,path) end
+assert(w.Command("shapedemo b") and S.report(""):find("ошибка TGA"))
+w.Assets.Paint=paint
+assert(w.Command("shapedemo b"))
 local board=lab.objects[#lab.objects]
 local view=board.components[2].id
 assert(V.Inspect(view).count==3)
@@ -275,3 +284,26 @@ for _,n in ipairs({1,5,32}) do
     end
 end
 print("Shape pools OK")
+for _,width in ipairs({256,512}) do
+    for _,cap in ipairs({33,65,129}) do
+        local parts=S.plan(width,256,{mode="Capsule"},1,1,cap)
+        local step,err=0,0
+        for _,q in ipairs(parts) do
+            step=math.max(step,q.bottom-q.y)
+            for _,y in ipairs({q.y,q.bottom}) do
+                err=math.max(err,math.abs(q.x-128+math.sqrt(y*(256-y))))
+            end
+        end
+        assert(#parts==cap)
+        print(width,cap,step,err)
+    end
+end
+for _,h in ipairs({41,88.25,99}) do
+    for _,stroke in ipairs({0,3,200}) do
+        local parts=S.slices(201.25,h,{mode="Rounded Rectangle",radius=20,stroke=stroke},1)
+        assert(#parts==(stroke==3 and 17 or 9))
+        for _,a in ipairs(parts) do
+            assert(a.x<a.right and a.y<a.bottom and a.bottom<=h)
+        end
+    end
+end

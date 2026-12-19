@@ -7,18 +7,18 @@ local function fields(shape)
     local f={
         mode=field("Форма",modes[1],{enum=modes}),
         separate=field("Раздельные углы",false),
-        quality=field("Детализация","Normal",{enum={"Low","Normal","High"}})
+        quality=field("Детализация","Auto",{enum={"Low","Normal","High","Very High","Ultra","Auto"}})
     }
     for _,k in ipairs({"radius","TL","TR","BL","BR"}) do
         f[k]=field(k=="radius" and "Радиус" or k,6,{min=0,max=1000000})
     end
+    f.method=field("Метод","Auto",{optional=true,enum={"Auto","Strips"}})
     if shape then
         f.fillColor=field("Заливка",{.08,.32,.5,1},{type="color"})
         f.stroke=field("Толщина",0,{min=0,max=1000000})
         f.strokeColor=field("Обводка",{1,1,1,1},{type="color"})
         f.layer=field("Слой","BACKGROUND",{enum={"BACKGROUND","BORDER","ARTWORK","OVERLAY"}})
-    else
-        f.method=field("Метод","Auto",{enum={"Auto","Strips"}})
+
     end
     return f
 end
@@ -29,16 +29,18 @@ function S.capacity(order,count)
     for _,o in ipairs(order) do
         for _,c in ipairs(o.components) do
             if c.enabled and (c.type=="Shape" or c.type=="Mask") then
-                if (c.properties.stroke or 0)>0 then
+                if c.type=="Shape" and c.properties.mode=="Rectangle" and c.properties.stroke==0 then
+                    extra=extra+1
+                elseif (c.properties.stroke or 0)>0 then
                     weight,extra=weight+3,extra+6
                 else weight=weight+1 end
             end
         end
     end
-    if weight==0 then return 33 end
+    if weight==0 and extra*count<=S.budget then return 129 end
     local cap=math.floor((S.budget/count-extra)/weight)
     assert(cap>=3,"Shape/Mask • лимит 576 частей на View, уменьшите число строк или фигур")
-    return math.min(33,cap)
+    return math.min(129,cap)
 end
 
 local live={}
@@ -89,7 +91,11 @@ local function stop(output)
     if output.group then clear(output.group) end
     output.group,output.method,output.reduced,output.note=nil,nil,nil,nil
 end
-local function draw(output)
+local function uiScale()
+    local n=UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()
+    return n and n>0 and n or 1
+end
+local function draw(output,failed)
     local owner,p=output.owner,output.props
     local f,r=owner.frame,owner.rect
     local texture=owner.image
@@ -102,12 +108,15 @@ local function draw(output)
     if not r or r.extentX<=0 or r.extentY<=0 then return end
     local width,height,n=r.extentX,r.extentY,r.native
     output.width,output.height,output.native=width,height,n
-    output.uiScale=UIParent:GetEffectiveScale()
+    output.uiScale=uiScale()
     local layer=output.mask and texture.props.layer or p.layer
     local round=p.mode=="Circle" or p.mode=="Ellipse"
     local path=output.mask and w.Assets.Resolve(texture.props)
     if output.mask then output.note=texture.warning end
-    if output.mask and round and p.method=="Auto" then
+    local method=S.compare and "Strips" or p.method or "Auto"
+    local uv=output.mask and texture.props
+    if output.mask and round and method=="Auto" and (uv.uMin or 0)==0 and (uv.uMax or 1)==1
+        and (uv.vMin or 0)==0 and (uv.vMax or 1)==1 then
         if type(SetPortraitToTexture)=="function" and type(path)=="string" and path~="" and not texture.warning then
             local group=pool(f,"Portrait")
             output.group=group
@@ -128,15 +137,22 @@ local function draw(output)
         output.note="Нет портрета • полосы"
     end
     local group=pool(f,output.mask and "Mask" or "Shape")
-    local cap=math.min(S.quality[p.quality],owner.shapeCap or 33)
+    local cap=math.min(S.compare and 33 or S.quality[p.quality],owner.shapeCap or 129)
     local scale=math.min(r.worldScaleX,r.worldScaleY)
     local pixel=1/output.uiScale
-    local key=table.concat({width,height,n,scale,pixel,cap,p.mode,p.stroke or 0,
+    local alpha=not output.mask and method=="Auto" and not failed and r.worldScaleX==r.worldScaleY
+    local key=table.concat({alpha and 1 or 0,width,height,n,scale,pixel,cap,p.mode,p.stroke or 0,
         p.separate and p.TL or p.radius,p.separate and p.TR or p.radius,
         p.separate and p.BL or p.radius,p.separate and p.BR or p.radius},"/")
     local changed=group.key~=key
     if changed then
-        group.parts,group.reduced,group.dx,group.dy,group.w,group.h=S.plan(width,height,p,scale,pixel,cap)
+        local slices=alpha and S.slices(width,height,p,scale)
+        if slices and #slices<=cap*(p.stroke>0 and 3 or 1) then
+            group.parts,group.reduced,group.dx,group.dy,group.alpha=slices,false,0,0,true
+        else
+            group.alpha=false
+            group.parts,group.reduced,group.dx,group.dy,group.w,group.h=S.plan(width,height,p,scale,pixel,cap)
+        end
         group.key=key
         plans=plans+1
     end
@@ -147,7 +163,14 @@ local function draw(output)
         texture.view:Show()
         return
     end
-    output.group,output.method=group,"Strips"
+    output.group,output.method=group,group.alpha and "Alpha" or "Strips"
+    if not group.alpha then
+        local reason=group.reduced and (cap<S.quality[p.quality] and "бюджет View" or "лимит уровня") or "плотность пикселей"
+        if not output.mask and method=="Auto" then
+            output.note=failed and "резерв • ошибка TGA" or "резерв • масштаб, углы, рамка или бюджет"
+        end
+        output.note=(output.note and output.note.." • " or "")..reason
+    end
     for i,a in ipairs(group.parts) do
         local v=take(group,f,layer)
         if changed or not v.wuisPlaced then
@@ -156,8 +179,16 @@ local function draw(output)
         end
         if output.mask then
             output.note=w.Assets.Paint(v,texture.props,path) or output.note
-            v:SetTexCoord(S.uv(a,group.w,group.h,0,1,0,1))
-        else v:SetTexture(1,1,1,1) end
+            v:SetTexCoord(S.uv(a,group.w,group.h,uv.uMin or 0,uv.uMax or 1,uv.vMin or 0,uv.vMax or 1))
+        elseif a.file then
+            if not v.SetTexCoord or w.Assets.Paint(v,p,[[Interface\AddOns\WoWUIStudio\Assets\]]..a.file..".tga") then
+                return draw(output,true)
+            end
+            v:SetTexCoord(a.u,a.v,a.l,a.t)
+        else
+            v:SetTexture(1,1,1,1)
+            if v.SetTexCoord then v:SetTexCoord(0,1,0,1) end
+        end
         v:SetVertexColor(unpack(a.border and p.strokeColor or output.color))
         v:Show()
     end
@@ -212,7 +243,7 @@ function S.resize(owner)
     local r=owner.rect
     local function resize(out)
         if out and (out.width~=r.extentX or out.height~=r.extentY or out.native~=r.native
-            or out.uiScale~=UIParent:GetEffectiveScale()) then draw(out) end
+            or out.uiScale~=uiScale()) then draw(out) end
     end
     resize(owner.Mask)
     resize(owner.Shape)
@@ -259,6 +290,12 @@ function S.preview(panel,id)
     f:Show()
 end
 
+function S.compareLab(old)
+    assert(not InCombatLockdown(),"Нужен Edit вне боя")
+    S.compare=old
+    for out in pairs(live) do draw(out) end
+    return (old and "A • Strips High" or "B • настройки проекта").." • "..S.report("")
+end
 function S.stats()
     local used=0
     for out in pairs(live) do used=used+(out.group and out.group.used or 0) end
@@ -267,12 +304,25 @@ function S.stats()
 end
 function S.report(id)
     local lines,counts={},{}
+    local costs={}
+    for out in pairs(live) do
+        local view=out.owner.viewId
+        if view then costs[view]=(costs[view] or 0)+(out.group and out.group.used or 0) end
+    end
     for out in pairs(live) do
         if id=="" or out.owner.id==id or out.owner.viewId==id or (out.owner.id and out.id==id) then
             local group=out.group
             local line=(out.owner.viewId and out.owner.viewId.." / " or "")..out.id.." • "..(out.method or "нет цели").." ×"..
                 (group and group.used or out.method=="Texture" and 1 or 0)..
                 (out.reduced and " • снижено" or "")..(out.note and " • "..out.note or "")
+            local bands,last=0
+            if out.method=="Strips" then
+                for _,a in ipairs(group.parts) do
+                    if a.y~=last then bands,last=bands+1,a.y end
+                end
+            end
+            line=line.." • "..(S.compare and "High" or out.props.quality).." • полос "..bands..
+                (out.owner.viewId and " • View "..costs[out.owner.viewId].."/576" or "")
             counts[line]=(counts[line] or 0)+1
         end
     end

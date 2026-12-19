@@ -3,7 +3,7 @@ local E,P,R=w.Editor,w.Project,w.Runtime
 local button,line=E.button,E.line
 local order={Behavior=true,Layout=true,CollectionView=true,
     Transform="anchoredPositionX anchoredPositionY sizeDeltaX sizeDeltaY scaleX scaleY pivotX pivotY anchorMinX anchorMinY anchorMaxX anchorMaxY",
-    Texture="spellId layer color",Shape=true,Mask=true,
+    Texture="spellId layer color uMin uMax vMin vMax",Shape=true,Mask=true,
     Text="text font horizontal vertical color",
     SecureAction="left right shiftLeft", Button="left right",
     Cooldown="spellId", KeyBinding="key mouseButton",
@@ -30,6 +30,7 @@ local function form(p,c)
     local fields=w.Components.GetType(c.type).fields
     local draft=E.draft or w.Model.copy(c.properties)
     E.draft=draft
+    for k,f in pairs(fields) do if draft[k]==nil then draft[k]=f.default end end
     local readers,inputs={},{}
     local function collect()
         for _,read in ipairs(readers) do read() end
@@ -65,7 +66,7 @@ local function form(p,c)
         line(p,"|cff76dcffФорма • результат на холсте|r")
         local labels={Circle="Circle · Fit",Ellipse="Ellipse · Stretch"}
         keys="mode"
-        if round and mask then keys=keys.." method" end
+        if not mask or round then keys=keys.." method" end
         if draft.mode~="Rectangle" then keys=keys.." quality" end
         if draft.mode=="Rounded Rectangle" then
             keys=keys.." separate "..(draft.separate and "TL TR BL BR" or "radius")

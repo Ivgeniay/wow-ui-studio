@@ -2,6 +2,7 @@ local w=WoWUIStudio
 local P,G=w.Project,w.Graph
 function w.ShapeDemo(action)
     local E=w.Editor
+    if action=="a" or action=="b" then return w.Shapes.compareLab(action=="a") end
     assert(E.open and not E.template and not InCombatLockdown(),"Нужен Edit сцены")
     for _,s in ipairs(P.Get().scenes) do
         if s.shapeLab then
@@ -25,7 +26,7 @@ function w.ShapeDemo(action)
     local path=[[Interface\Icons\Ability_Hunter_Quickshot]]
     local function icon(title,x,y,width,mask,probe)
         local o=object(title,x,y-64,width,88,stripe)
-        add(o,"Texture",probe and {sourceType="asset",assetId="addon:probe"} or {path=path})
+        add(o,"Texture",probe and {sourceType="asset",assetId="addon:probe",uMin=mask and .1 or 0} or {path=path})
         if mask then add(o,"Mask",mask) end
         add(object("Подпись",0,-55,width+14,20,o),"Text",{text=title})
     end
@@ -33,9 +34,9 @@ function w.ShapeDemo(action)
     icon("Circle",-137,132,88,{})
     icon("Circle · Fit",10,132,176,{})
     icon("Ellipse · Stretch",206,132,176,{mode="Ellipse"})
-    icon("Радиус 12",-249,8,88,{mode="Rounded Rectangle",radius=12,quality="High"})
+    icon("Радиус 12",-249,8,88,{mode="Rounded Rectangle",radius=12,quality="Auto"})
     icon("4 угла",-137,8,88,{mode="Rounded Rectangle",separate=true,TL=40,TR=4,BL=0,BR=20})
-    icon("Capsule",10,8,176,{mode="Capsule",quality="High"})
+    icon("Capsule",10,8,176,{mode="Capsule",quality="Auto"})
     icon("UV • L",151,8,88,nil,true)
     icon("UV • срез",250,8,88,{mode="Rounded Rectangle",radius=14},true)
     local panel=object("Панель",-156,-120,268,88,root)
