@@ -74,6 +74,6 @@ function w.RegisterBuiltins()
         assert(w.Components.Register(key, specs[key]))
     end
     if specs.Behavior then assert(w.Components.Register("Behavior",specs.Behavior)) end
-    for _,key in ipairs({"Layout","CollectionView"}) do if specs[key] then assert(w.Components.Register(key,specs[key])) end end
+    for _,key in ipairs({"Layout","CollectionView","Shape","Mask"}) do if specs[key] then assert(w.Components.Register(key,specs[key])) end end
     registered = true
 end

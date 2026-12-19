@@ -116,6 +116,7 @@ function M.index(project, legacyVersion)
                 assert(i ~= 1 or c.enabled, "Transform must be enabled")
                 local spec = assert(C.GetType(c.type))
                 if spec.singleton then assert(not seen[c.type], "duplicate " .. c.type) end
+                if c.type=="Mask" then assert(seen.Texture,"Mask • сначала добавьте Texture") end
                 if c.type == "KeyBinding" then
                     assert(seen.SecureAction, "KeyBinding requires preceding SecureAction")
                 end

@@ -135,7 +135,7 @@ local function subscribeClick(p,emit)
 end
 register("Click",{category="Events",fields=target("Button"),outputs={exec=X,mouse=S,object="ObjectRef"},
     subscribe=subscribeClick})
-for kind,keys in pairs({Text={"text","color"},Texture={"color"},ProgressBar={"min","max","value","fillColor"}}) do
+for kind,keys in pairs({Text={"text","color"},Texture={"color"},Shape={"fillColor"},ProgressBar={"min","max","value","fillColor"}}) do
     for _,k in ipairs(keys) do
         local t=k=="text" and S or (k=="color" or k=="fillColor") and C or N
         register("Get."..kind.."."..k,{category="Components",fields=target(kind),outputs={value=t},

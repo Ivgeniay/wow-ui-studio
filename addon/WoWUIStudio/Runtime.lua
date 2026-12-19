@@ -154,6 +154,7 @@ end
 -- Only root dimensions depend on the viewport. Keep carriers and input alive.
 local function resizeScene(scene,view)
     local dirty = {}
+    local scale=UIParent:GetEffectiveScale()
     for _,obj in ipairs(scene.order) do
         local owner = scene.objects[obj.id]
         local base = owner.base
@@ -161,7 +162,10 @@ local function resizeScene(scene,view)
             (base.logicalX~=view.logicalX or base.logicalY~=view.logicalY)) then
             components[obj.components[1].id].instance:Relayout()
             dirty[obj.id] = true
+        elseif studio.Shapes and owner.pixelScale~=scale then
+            studio.Shapes.resize(owner)
         end
+        owner.pixelScale=scale
     end
 end
 

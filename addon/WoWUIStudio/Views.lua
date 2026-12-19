@@ -23,7 +23,7 @@ local function reserve(v,plan,count)
         for _,o in ipairs(plan.order) do
             local parent=objects[o.parentId]
             if o.enabled and (not o.parentId or parent) then
-                local owner={slot=plan.managed[o.id]}
+                local owner={slot=plan.managed[o.id],shapeCap=plan.shapeCap,viewId=v.owner.id}
                 objects[o.id]=owner
                 if not parent then
                     parent={frame=v.clip.content,rect=v.owner.rect}
@@ -69,6 +69,12 @@ local function effective(c,context)
     end
     return p
 end
+local function sameField(a,b)
+    if type(a)~="table" or type(b)~="table" then return a==b end
+    -- RGBA is the only compound row output. Avoid repainting every strip on scroll.
+    for i=1,4 do if a[i]~=b[i] then return false end end
+    return true
+end
 local function render(v)
     local list=v.list or {}
     local n,cap=#list,#v.slots
@@ -84,7 +90,7 @@ local function render(v)
             local p=ctx and effective(a.def,ctx) or a.def.properties
             local changed={}
             for key in pairs(a.def.row) do
-                if not a.last or a.last[key]~=p[key] then changed[key]=true end
+                if not a.last or not sameField(a.last[key],p[key]) then changed[key]=true end
             end
             if a.def.type=="ProgressBar" and (changed.min or changed.max or changed.value) then
                 changed.min,changed.max,changed.value=true,true,true
@@ -175,7 +181,7 @@ local function prepare(v,idx)
     local p,r=v.props,v.owner.rect
     local t=idx.project.templates[p.templateId]
     if not t then v.error="Выберите шаблон" return end
-    if not v.ready or v.rect~=r or v.generation~=t.generation then
+    if not v.ready or v.rect~=r or v.pixelScale~=UIParent:GetEffectiveScale() or v.generation~=t.generation then
         local old,version,offset=v.list,v.version,v.offset
         detach(v)
         local plan=T.plan(idx.project,t)
@@ -199,6 +205,7 @@ local function prepare(v,idx)
         clip.content:SetWidth(r.extentX/r.native)
         clip.content:SetHeight(r.extentY/r.native)
         reserve(v,plan,count)
+        v.pixelScale=UIParent:GetEffectiveScale()
         clip:UpdateScrollChildRect()
         clip:EnableMouseWheel(p.overflow=="Scroll")
         clip:SetScript("OnMouseWheel",function(_,d) if active[v.id]==v then V.Scroll(v.id,d) end end)

@@ -3,7 +3,7 @@ local E,P,R=w.Editor,w.Project,w.Runtime
 local button,line=E.button,E.line
 local order={Behavior=true,Layout=true,CollectionView=true,
     Transform="anchoredPositionX anchoredPositionY sizeDeltaX sizeDeltaY scaleX scaleY pivotX pivotY anchorMinX anchorMinY anchorMaxX anchorMaxY",
-    Texture="spellId layer color",
+    Texture="spellId layer color",Shape=true,Mask=true,
     Text="text font horizontal vertical color",
     SecureAction="left right shiftLeft", Button="left right",
     Cooldown="spellId", KeyBinding="key mouseButton",
@@ -56,9 +56,52 @@ local function form(p,c)
     if c.type=="Texture" then
         E.assetPreview(p,draft,function() collect() E.openTool(c) end)
     end
-    for key in order[c.type]:gmatch("%w+") do
+    local keys=order[c.type]
+    local shape=c.type=="Shape" or c.type=="Mask"
+    local status
+    if shape then
+        local mask=c.type=="Mask"
+        local round=draft.mode=="Circle" or draft.mode=="Ellipse"
+        line(p,"|cff76dcffФорма • результат на холсте|r")
+        local labels={Circle="Circle · Fit",Ellipse="Ellipse · Stretch"}
+        keys="mode"
+        if round and mask then keys=keys.." method" end
+        if draft.mode~="Rectangle" then keys=keys.." quality" end
+        if draft.mode=="Rounded Rectangle" then
+            keys=keys.." separate "..(draft.separate and "TL TR BL BR" or "radius")
+        end
+        if not mask then keys=keys.." layer fillColor stroke strokeColor" end
+        local function changed()
+            for k,v in pairs(draft) do
+                local old=c.properties[k]
+                if type(v)=="table" then
+                    for i=1,4 do if v[i]~=old[i] then return true end end
+                elseif old~=v then return true end
+            end
+        end
+        status=button(p,5,316,changed() and "|cffffbe76Черновик • Применить или Esc" or "Настройки применены")
+        p.y=p.y+28
+        if changed() then E.escape:Show() end
+        for key in keys:gmatch("%w+") do
+            local f=fields[key]
+            if f.enum then
+                local items={}
+                for _,v in ipairs(f.enum) do items[#items+1]={v,labels[v] or v} end
+                E.selectField(p,f.label,items,draft[key],function(value)
+                    collect()
+                    draft[key]=value
+                    E.refresh()
+                end)
+            end
+        end
+    end
+    for key in keys:gmatch("%w+") do
         local f,v=fields[key],draft[key]
-        if c.type=="Transform" then
+        if shape and key=="separate" then line(p,"|cff76dcffРадиусы • локальные единицы|r") end
+        if shape and key=="fillColor" then line(p,"|cff76dcffЗаливка и внутренняя обводка|r") end
+        if shape and f.enum then
+            -- All shape selectors share the floating template menu above.
+        elseif c.type=="Transform" then
             local title=f.label
             if key=="sizeDeltaX" and draft.anchorMinX==draft.anchorMaxX then title="Width" end
             if key=="sizeDeltaY" and draft.anchorMinY==draft.anchorMaxY then title="Height" end
@@ -157,6 +200,25 @@ local function form(p,c)
             line(p,"Без предпросмотра • сцена выгружена")
         end
     end
+    if shape then
+        line(p,"|cff76dcffДиагностика • применено|r")
+        if c.type=="Mask" then w.Shapes.preview(p,c.id) end
+        line(p,w.Shapes.report(c.id))
+        line(p,"Полосы экспериментальны • без сглаживания")
+        line(p,"Выбор и клик прямоугольные, даже у Secure")
+        for _,other in ipairs(E.object.components) do
+            if other.type=="SecureAction" then
+                line(p,"SecureAction • граф не меняет цвет здесь")
+            end
+        end
+        if c.type=="Mask" then line(p,"Только Texture • дети не обрезаются") end
+        for _,box in ipairs(inputs) do
+            box:SetScript("OnTextChanged",function()
+                status.text:SetText("|cffffbe76Черновик • Enter / Esc")
+                E.escape:Show()
+            end)
+        end
+    end
     local errorRow=button(p,5,316,"")
     p.y=p.y+28
     local function fail(reason)
@@ -174,7 +236,7 @@ local function form(p,c)
         end
         E.change(P.SetComponentProperties,false,c.id,draft)
     end
-    if E.template then for _,box in ipairs(inputs) do E.watchDraft(box,E.apply) end end
+    if E.template or shape then for _,box in ipairs(inputs) do E.watchDraft(box,E.apply) end end
     button(p,5,155,"Применить",E.apply,true)
     button(p,164,157,"Отмена",E.cancel)
     p.y=p.y+32
@@ -198,8 +260,9 @@ function E.components(p,o)
         end
         return
     end
-    local binding,secure
+    local binding,secure,mask
     for _,c in ipairs(o.components) do
+        if c.type=="Mask" then mask=c end
         if c.type=="KeyBinding" then binding=c end
         if c.type=="SecureAction" then secure=c end
     end
@@ -214,13 +277,19 @@ function E.components(p,o)
             button(p,183,65,c.enabled and "[x] Вкл" or "[ ] Выкл",function()
                 E.change(P.SetComponentEnabled,false,c.id,not c.enabled)
             end)
-            if binding and c==secure then
+            if mask and c.type=="Texture" then
+                button(p,251,70,"Удалить",function() E.menu="maskDelete" E.refresh() end)
+            elseif binding and c==secure then
                 button(p,251,70,"Занято").tip="Сначала удалите KeyBinding"
             else
                 button(p,251,70,"Удалить",function() E.change(P.RemoveComponent,false,c.id) end)
             end
         end
         p.y=p.y+28
+        if c.type=="Texture" and E.menu=="maskDelete" then
+            line(p,"Удалить Texture вместе с Mask",function() E.change(P.RemoveComponent,false,c.id,true) end)
+            line(p,"Отмена",E.cancel)
+        end
         if expanded and order[c.type] then
             if c.type=="KeyBinding" then
                 if not secure.enabled then line(p,"Неактивно • SecureAction выключен") end

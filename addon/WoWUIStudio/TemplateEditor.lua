@@ -64,6 +64,7 @@ local function selectField(p,title,list,value,set)
     b.layoutSelector=E.renderLayout
     p.y=p.y+28
 end
+E.selectField=selectField
 local function input(p,title,value)
     button(p,5,121,title)
     local box=E.box(p,129,192,value)

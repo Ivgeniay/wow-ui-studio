@@ -146,7 +146,7 @@ local c=assert(P.AddComponent(o,"Button"))
 assert(P.RemoveComponent(c) and P.RemoveObject(o) and boot())
 local nextObj=assert(P.CreateObject(user,"next"))
 assert(nextObj~=o and P.AddComponent(nextObj,"Button")~=c)
-assert(#C.List()==11 and WoWUIStudio.Command("components"):find("SecureAction"))
+assert(#C.List()==13 and WoWUIStudio.Command("components"):find("SecureAction"))
 for _,key in ipairs(C.List()) do
     local spec=assert(C.GetType(key))
     local props=spec.defaults()

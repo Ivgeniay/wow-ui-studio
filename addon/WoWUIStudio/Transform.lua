@@ -17,6 +17,7 @@ local function place(ctx,p)
     f:SetPoint("BOTTOMLEFT",parent and parent.frame or ctx.preview or UIParent,"BOTTOMLEFT",
         (r.startX-base.startX)/r.native,(r.startY-base.startY)/r.native)
     ctx.owner.rect,ctx.owner.base = r,base
+    if ctx.owner.Mask or ctx.owner.Shape then WoWUIStudio.Shapes.resize(ctx.owner) end
 end
 
 local function create(ctx, def)

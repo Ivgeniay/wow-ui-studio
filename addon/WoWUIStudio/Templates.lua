@@ -1,7 +1,7 @@
 local w=WoWUIStudio
 local M,S,B,L=w.Model,w.State,w.Builtins,w.Layout
 local field=B.field
-local T={allowed={Transform=true,Text=true,Texture=true,ProgressBar=true,Layout=true}}
+local T={allowed={Transform=true,Text=true,Texture=true,Shape=true,Mask=true,ProgressBar=true,Layout=true}}
 w.Templates=T
 local function length(title,n)
     return field(title,n,{min=0,max=10000})
@@ -157,6 +157,7 @@ function T.measure(plan,base,p)
     local limit=w.Views.limit
     assert(count>=1 and count<=limit,"Viewport "..count.." • допустимо 1.."..limit)
     assert(count*#plan.order<=256,"Слишком много объектов • максимум 256 на View")
+    plan.shapeCap=w.Shapes.capacity(plan.order,count)
     for _,i in ipairs({1,count}) do
         local rects={}
         for _,o in ipairs(plan.order) do

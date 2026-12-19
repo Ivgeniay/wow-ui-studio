@@ -40,15 +40,17 @@ B.define("Texture", {
     layer=field("Слой","ARTWORK",{enum={"BACKGROUND","BORDER","ARTWORK","OVERLAY"}})
 }, function(ctx, def)
     local p = def.properties
-    return visual(ctx, "wuisTexture", function(f) return f:CreateTexture(nil,p.layer) end,
+    local image
+    image=visual(ctx, "wuisTexture", function(f) return f:CreateTexture(nil,p.layer) end,
         function(v)
             v:SetDrawLayer(p.layer)
-            WoWUIStudio.Assets.Paint(v,p)
+            image.warning=WoWUIStudio.Assets.Paint(v,p)
             v:SetVertexColor(unpack(p.color))
         end, function(v)
             v:SetTexture(nil)
             v:SetVertexColor(1,1,1,1)
         end)
+    return WoWUIStudio.Shapes.image(image,ctx.owner,p)
 end, function(p)
     if p.sourceType=="asset" and (not p.assetId or #p.assetId>256) then return nil,"invalid assetId" end
     return p.path:match("^[%w_]+[\\/].+") and not p.path:find("[:%c]") and
@@ -164,7 +166,7 @@ B.bind("Text","text color",function(v,p,d)
     if d.color then v.label:SetTextColor(unpack(p.color)) end
 end)
 B.bind("Texture","color",function(v,p,d)
-    if d.color then v:SetVertexColor(unpack(p.color)) end
+    if d.color then v.wuisImage:Tint(p.color) end
 end)
 B.bind("ProgressBar","min max value fillColor",function(v,p,d)
     if d.min or d.max then v:SetMinMaxValues(p.min,p.max) end

@@ -361,8 +361,17 @@ local function componentEdit(id, update)
         return idx.owner[owner.id].id, true, changed
     end)
 end
-function P.RemoveComponent(id)
+function P.RemoveComponent(id,withMask)
     return componentEdit(id, function(c, owner)
+        if c.type=="Texture" then
+            for _,other in ipairs(owner.components) do
+                if other.type=="Mask" then
+                    assert(withMask==true,"Удалите Texture вместе с Mask")
+                    remove(owner.components,other.id)
+                    break
+                end
+            end
+        end
         remove(owner.components, id)
         if c.type == "SecureAction" then return owner.id end
     end)
@@ -498,15 +507,16 @@ function P.GraphLab(id,manifest)
     end)
 end
 function P.ViewLab(id,manifest,report)
+    local field=report=="shape" and "shapeLab" or report and "reportLab" or "viewLab"
     if not studio.Editor.open then return fail("Нужен Edit") end
     if not manifest then
         local scene=M.index(project).scenes[id]
-        if not scene or not scene[report and "reportLab" or "viewLab"] then return fail("Нет демо") end
+        if not scene or not scene[field] then return fail("Нет демо") end
         return P.RemoveScene(id)
     end
     return edit(function(_,idx)
         assert(studio.Editor.open,"Нужен Edit")
-        assert(idx.scenes[id])[report and "reportLab" or "viewLab"]=M.copy(manifest)
+        assert(idx.scenes[id])[field]=M.copy(manifest)
         return id
     end)
 end

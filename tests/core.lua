@@ -33,7 +33,7 @@ local P, R, S, C, command
 local function boot()
     WoWUIStudio = {}
     frames = {}
-    for _, name in ipairs({"Model","Layout","Runtime","Transform","Builtins","Assets","Visuals","Input","Storage","Delete","Demo","Commands"}) do
+    for _, name in ipairs({"Model","Layout","Runtime","Transform","Builtins","Assets","Visuals","ShapePlan","Shapes","Input","Storage","Delete","Demo","Commands"}) do
         dofile("addon/WoWUIStudio/" .. name .. ".lua")
     end
     local w = WoWUIStudio

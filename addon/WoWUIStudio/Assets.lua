@@ -58,11 +58,11 @@ function A.Resolve(p)
         if ok and icon then return icon end
     end
 end
-function A.Paint(v,p)
-    local path=A.Resolve(p)
+function A.Paint(v,p,resolved)
+    local path=resolved or A.Resolve(p)
     local ok,result
     if path==true then ok,result=pcall(v.SetTexture,v,1,1,1,1)
-    elseif path then ok,result=pcall(v.SetTexture,v,path) end
+    elseif type(path)=="string" and path~="" then ok,result=pcall(v.SetTexture,v,path) end
     if ok and v.GetTexture and path~=true then
         local readable,actual=pcall(v.GetTexture,v)
         if readable and (not actual or actual=="") then ok=false end

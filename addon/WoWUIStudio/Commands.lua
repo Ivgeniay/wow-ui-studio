@@ -31,6 +31,14 @@ function studio.Command(message)
     if message=="dialogs" then return studio.Dialogs.Report() end
     local view=message:match("^views%s*(%S*)$")
     if view then return studio.Views.Report(view) end
+    local shapes=message:match("^shapes%s*(%S*)$")
+    if shapes then return studio.Shapes.report(shapes) end
+    local lab=message:match("^shapedemo%s+(%w+)$")
+    if lab then
+        local ok,result=pcall(studio.ShapeDemo,lab)
+        if ok then return result end
+        return nil,tostring(result)
+    end
     local report=message:match("^reportdemo%s+(%w+)$")
     local action=report or message:match("^viewdemo%s+(%w+)$")
     if action then

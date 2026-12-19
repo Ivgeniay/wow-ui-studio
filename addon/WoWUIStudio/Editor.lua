@@ -142,10 +142,11 @@ function E.box(panel,x,width,value,multi)
     return f
 end
 local function reset(panel)
+    if panel.maskPreview then w.Shapes.hidePreview() end
     for kind,pool in pairs(panel.pools) do
         for i=1,pool.used do
             local f=pool[i]
-            if kind~="Button" then f.editable=nil f:ClearFocus() end
+            if kind~="Button" then f:SetScript("OnTextChanged",nil) f.editable=nil f:ClearFocus() end
             if f.clip then f.clip:Hide() end
             f.run=nil
             f:Hide()
@@ -283,6 +284,7 @@ function E.change(fn,selectResult,...)
 end
 
 local function resume()
+    w.Shapes.hidePreview()
     E.pending=nil
     w.Storage.CloseDraft()
     w.Views.StopSample()

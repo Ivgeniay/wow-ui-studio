@@ -826,6 +826,38 @@ assert(E.toggle())
 assert(loadfile("tests/graph_editor.lua"))(mock,click,focus,one,function(a,b) x,y=(100+a)*scale,(900-b)*scale end,
     function(on) shift=on E.updatePicking() end)
 assert(loadfile("tests/template_editor.lua"))(mock,click)
+do
+    function m:SetTexCoord(l,r,t,b) self.uv={l,r,t,b} end
+    local obj=assert(P.CreateObject("scene-main","Mask"))
+    E.select(obj)
+    local texture=add("Texture")
+    local mask=add("Mask")
+    assert(E.info.maskPreview.shown)
+    info("Форма • Circle · Fit  >")
+    assert(E.optionsOpen)
+    for _,f in ipairs(mock.frames()) do
+        if f.shown and f.run and f.tip=="Rounded Rectangle" then f.run() break end
+    end
+    assert(E.draft.mode=="Rounded Rectangle" and not E.optionsOpen)
+    local radius=E.info.pools.EditBox[2]
+    radius:SetText("12")
+    radius.scripts.OnTextChanged(radius,true)
+    radius.scripts.OnEnterPressed(radius)
+    assert(E.idx.components[mask].properties.radius==12)
+    radius:SetText("40")
+    radius.scripts.OnEscapePressed(radius)
+    assert(E.idx.components[mask].properties.radius==12)
+    info("Удалить")
+    info("Удалить Texture вместе с Mask")
+    assert(not E.idx.components[texture] and not E.idx.components[mask] and not E.info.maskPreview.shown)
+    assert(P.RemoveObject(obj))
+    E.select("scene-main")
+    assert(w.Command("shapedemo create"))
+    local lab=E.id
+    assert(w.Command("shapedemo remove") and E.confirm.id==lab)
+    info("Да, удалить")
+    assert(not E.idx.scenes[lab])
+end
 mouse(E.windows.tree.grip,"Down")
 x=x+80
 mouse(E.windows.tree.grip,"Up")
