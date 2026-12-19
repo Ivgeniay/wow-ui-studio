@@ -1,5 +1,6 @@
 local w=WoWUIStudio
 local E,G,P=w.Editor,w.Graph,w.Project
+local S=w.State
 local line,button=E.line,E.button
 local side,canvas,clip,redraw,paint
 local nodes,segments={},{}
@@ -107,19 +108,21 @@ local function chooseNode(v)
     side.y=side.y+28
     local list={}
     for key,d in pairs(G.defs) do
-        local title=d.category.." / "..key
-        if title:lower():find(v.query:lower(),1,true) then
-            if not v.link then table.insert(list,{title=title,key=key})
+        E.options(v.g,d,function(config,label,signature)
+            local title=d.category.." / "..key..(label~="" and " • "..label or "")
+            if not title:lower():find(v.query:lower(),1,true) then return end
+            if not v.link then table.insert(list,{title=title,key=key,config=config})
             else
-                for input,t in pairs(d.inputs) do
+                for input,t in pairs(signature.inputs) do
                     if t==v.link.kind then
-                        table.insert(list,{title=title.." → "..input,key=key,
+                        table.insert(list,{title=title.." → "..input,key=key,config=config,
                             link={from=v.link.id,out=v.link.key,input=input}})
                     end
                 end
             end
-        end
+        end)
     end
+    if #list==0 then line(side,"Нет вариантов • проверьте Types / Variables") end
     table.sort(list,function(a,b) return a.title<b.title end)
     local pages=math.max(1,math.ceil(#list/16))
     button(side,5,55,"<",function() v.page=math.max(1,v.page-1) redraw() end)
@@ -128,7 +131,7 @@ local function chooseNode(v)
     side.y=side.y+28
     for i=v.page*16-15,math.min(v.page*16,#list) do
         local item=list[i]
-        line(side,item.title,function() mutate(G.Add,item.key,nil,v.x,v.y,item.link) end)
+        line(side,item.title,function() mutate(G.Add,item.key,item.config,v.x,v.y,item.link) end)
     end
 end
 local function confirm(v,title,fn)
@@ -140,10 +143,27 @@ local function inspect(v,n,d)
     line(side,n.type.." • "..n.id.." v"..tostring(n.version))
     if d and d.version==n.version then
         line(side,d.hint)
+        if d.category=="List" then line(side,"Индексы с 1 • ForEach до 64") end
+        if d.fields.var or d.fields.kind then
+            local label=n.config.kind and S.Label(E.data,n.config.kind) or ""
+            if d.variable then label=d.scope.." • "..d.variable.name.." • "..S.Label(E.data,d.variable.type) end
+            if n.config.field then
+                local _,element=S.Parts(n.config.kind)
+                label=label.." • "..S.Record(E.data,element).fields[n.config.field].name
+            end
+            line(side,label.."  >",function() v.menu="signature" redraw() end,true)
+            if v.menu=="signature" then
+                E.options(v.g,d,function(config,title)
+                    line(side,title,function() mutate(G.Configure,n.id,config) end)
+                end)
+            end
+        end
         for _,k in ipairs(keys(d.fields)) do
             local f,value=d.fields[k],n.config[k]
             local function change(x) mutate(G.Configure,n.id,{[k]=x}) end
-            if f.component then
+            if k=="kind" or k=="var" or k=="field" then
+                -- Stable references are edited as one signature above.
+            elseif f.component then
                 local function option(title,id) line(side,title,function() change(id) end,value==id) end
                 line(side,"Цель • "..f.component.." • "..value,function()
                     if v.menu=="target" then v.menu=nil else v.menu="target" end
@@ -223,13 +243,22 @@ redraw=function()
     if v.error then E.tint(v.status,.5,.15,.13) end
     local n=G.Find(v.g,v.selection)
     if v.menu=="catalog" then chooseNode(v)
-    elseif n then inspect(v,n,G.defs[n.type])
+    elseif v.menu=="declarations" then
+        E.declarations(side,v.form,v.g,function()
+            v.g=E.data.graphs[v.id]
+            redraw()
+        end,message)
+    elseif n then inspect(v,n,E.signature(v.g,n))
     else
         local box=E.box(side,5,212,v.g.name)
         local function rename() mutate(G.Rename,box:GetText()) end
         box:SetScript("OnEnterPressed",rename)
         button(side,221,100,"Имя • ОК",rename)
         side.y=side.y+28
+        line(side,"Types / Variables",function()
+            v.menu,v.form="declarations",{}
+            redraw()
+        end,true)
         line(side,v.id.." • "..#v.g.nodes.." узлов • "..#v.g.edges.." связей")
         line(side,"ПКМ • узлы    ЛКМ • сдвиг    Колесо • масштаб")
         line(side,"В начало • 100%",function()
@@ -382,8 +411,15 @@ local function card(v,n,x,y,z,index,inputs,outputs)
     E.tint(f,.07,.11,.17)
     f:Show()
     f.y=0
-    local h=button(f,0,200,n.type,nil,n.id==v.selection)
-    h.tip=n.id.." • "..n.type.." • "..(G.defs[n.type] and G.defs[n.type].hint or "unsupported")
+    local d=E.signature(v.g,n)
+    local title=n.type
+    if d and d.variable then title=title.." • "..d.variable.name
+    elseif d and d.fields.field and d.resolve and d.version==n.version then
+        local _,t=S.Parts(n.config.kind)
+        title=title.." • "..S.Record(E.data,t).fields[n.config.field].name
+    end
+    local h=button(f,0,200,title,nil,n.id==v.selection)
+    h.tip=n.id.." • "..title.." • "..(G.defs[n.type] and G.defs[n.type].hint or "unsupported")
     if v.error and v.error:find(n.id.." ",1,true) then E.tint(h,.58,.13,.12) end
     widget(h,n)
     for _,port in ipairs(v.ports[n.id]) do
@@ -391,7 +427,7 @@ local function card(v,n,x,y,z,index,inputs,outputs)
         local out=port.output
         local b=button(f,out and 101 or 0,99,(port.kind=="Exec" and "> " or "• ")..port.key)
         b:SetHeight(22)
-        b.tip=port.key.." • "..port.kind
+        b.tip=port.key.." • "..S.Label(E.data,port.kind)
         local rgb=colors[port.kind] or {.8,.8,.8}
         E.tint(b,rgb[1]*.32,rgb[2]*.32,rgb[3]*.32)
         b.text:SetTextColor(unpack(rgb))
@@ -413,7 +449,7 @@ paint=function()
     v.inputs,v.ports={},{}
     local pins={}
     for _,n in ipairs(v.g.nodes) do
-        local d=G.defs[n.type] or {inputs={},outputs={}}
+        local d=E.signature(v.g,n) or {inputs={},outputs={}}
         local x,y=n.position.x*z+view.x,n.position.y*z+view.y
         local inputs,outputs=keys(d.inputs),keys(d.outputs)
         local list={}

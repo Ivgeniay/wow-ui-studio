@@ -28,6 +28,11 @@ local function status(data)
 end
 
 function studio.Command(message)
+    if message=="statedemo" then
+        local ok,result=pcall(studio.StateDemo)
+        if ok then return result end
+        return nil,tostring(result)
+    end
     local demo=message:match("^graphdemo%s+(%w+)$")
     if demo then
         local ok,result,err=pcall(studio.GraphDemo,demo)

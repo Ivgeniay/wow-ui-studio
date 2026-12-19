@@ -180,6 +180,7 @@ function E.inspect(p)
         if o then for _,c in ipairs(o.components) do line(p,c.type) end end
         return
     end
+    if not o and E.sceneVariables(p) then return end
     if E.menu=="parent" then
         line(p,"Отмена",E.cancel)
         line(p,"В корень",function() E.change(P.SetParent,false,id,nil) end)

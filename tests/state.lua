@@ -147,3 +147,33 @@ assert(not pcall(S.Write,dict,"Upsert",S.limit+1,true))
 S.Write(dict,"Clear")
 assert(dict.cell.count==0)
 print("Defaults, records, collections, ForEach, no-op and feedback OK")
+
+-- Run the optional editable example on a fresh project.
+WoWUIStudioDB=nil
+assert(mock.boot())
+w=WoWUIStudio
+w.Editor.open=true
+w.Editor.select=function() end
+assert(w.Command("statedemo"))
+assert(not w.Command("statedemo"))
+w.Editor.open=nil
+A=w.GraphRuntime
+run()
+assert(A.Stats().instances==4,A.Report())
+local buttons={}
+for _,f in ipairs(mock.frames()) do if f.scripts.OnClick then buttons[#buttons+1]=f.scripts.OnClick end end
+assert(#buttons==3)
+local lab=w.Project.Get().scenes[2]
+local function result()
+    return select(2,w.Bindings.Status(lab.objects[4].components[2].id,"text"))
+end
+assert(result()=="—")
+buttons[1](nil,"LeftButton")
+buttons[1](nil,"LeftButton")
+buttons[2](nil,"RightButton")
+run()
+assert(result()=="LeftButton • 2",result())
+buttons[3](nil,"LeftButton")
+run()
+assert(result()=="—",result())
+print("Click Lab OK")

@@ -89,7 +89,7 @@ local function names(items)
     for _,item in pairs(items) do
         n=n+1
         assert(n<=64 and item.version==1,"declaration limit / version")
-        assert(item.name:find("%S") and #item.name<=64 and not seen[item.name],"Проверьте имя / дубликат")
+        assert(type(item.name)=="string" and item.name:find("%S") and #item.name<=64 and not seen[item.name],"Проверьте имя / дубликат")
         seen[item.name]=true
     end
 end
@@ -102,7 +102,11 @@ function S.Resolve(data,g,n)
 end
 function S.Validate(data)
     names(data.records)
-    for id,r in pairs(data.records) do names(r.fields) S.Default(data,id) end
+    for id,r in pairs(data.records) do
+        assert(not G.types[r.name] and not S.builtins[r.name],"Имя встроенного типа")
+        names(r.fields)
+        S.Default(data,id)
+    end
     local function variables(o)
         names(o.variables)
         for _,v in pairs(o.variables) do
@@ -156,6 +160,7 @@ function S.Edit(action,parent,id,name,t,default)
         if not parent then item.fields={}
         elseif r then
             assert(not S.Parts(t),"nested collection")
+            if default~=nil then assert(G.types[t],"nested default is derived") end
             if G.types[t] then
                 if default==nil then default=S.Default(data,t) end
                 item.default=copy(default)

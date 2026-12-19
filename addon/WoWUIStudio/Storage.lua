@@ -199,7 +199,11 @@ function P.CreateScene(name, marker)
     end)
 end
 function P.RemoveScene(id)
-    return edit(function(data)
+    return edit(function(data,idx)
+        for key in pairs(assert(idx.scenes[id],"unknown scene").variables) do
+            local refs=studio.State.Usage(data,key)
+            assert(#refs==0,"Сначала удалите ссылки "..table.concat(refs,", "))
+        end
         remove(data.scenes, id)
         return id
     end)
