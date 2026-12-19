@@ -15,7 +15,7 @@
 - Синхронизировать версию и порядок TOC со сборкой и проверкой ZIP. Запускать luac 5.1, девять Lua-тестов, включая tests/layout.lua, tests/data.lua, tests/graph.lua, tests/state.lua и tests/events.lua, сборку и проверку архива по README.
 - Вести REPORT.md, TESTS.md и GIT.md в report/STEP_08_TEMPLATES_COLLECTION_VIEW_LAYOUT/. Работать в feature/step-08-templates-collection-view-layout. Не сливать в main до приёмки 0.8.0 и разрешения оператора.
 - Transform хранит только плоские пары anchoredPosition, sizeDelta, scale, pivot, anchorMin и anchorMax с суффиксами X/Y. Layout.lua вычисляет прямоугольники до применения к Frames. В бою отложить служебный пересчёт до выхода.
-- База версии 1, проект схемы 6. Сохранять монотонный nextId и прежние ID. Пользоваться Project API, сохранять порядок Transform → остальные и SecureAction → KeyBinding.
+- База версии 1, проект схемы 7. Сохранять монотонный nextId и прежние ID. Пользоваться Project API, сохранять порядок Transform → остальные и SecureAction → KeyBinding.
 - Не смешивать обычные и защищённые пулы, не перезаписывать защищённый OnClick и чужие привязки. Очищать ресурсы при деактивации и выгрузке. Демо создавать только явно.
 - В Edit использовать независимые рамки под UIParent, приостанавливать свои клавиши через Runtime. В бою закрывать инструменты, отменять черновики и переносить восстановление клавиш и пересчёт viewport. Сохранять только компоновку в editorWorkspace. /wuis resetui меняет только её и отменяет инструменты.
 - Перемещать ветви через Project.MoveObject по ID внутри пользовательской сцены с сохранением локального Transform. Создавать недостающий SecureAction только в одной операции AddComponent с KeyBinding.

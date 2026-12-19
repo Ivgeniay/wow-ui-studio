@@ -1,5 +1,5 @@
-local pool, total = {}, 0
-function WoWUIStudio.Runtime.Carriers() return total - #pool, #pool end
+local pool, rows, total = {}, {}, 0
+function WoWUIStudio.Runtime.Carriers() return total - #pool - #rows, #pool+#rows end
 local L = WoWUIStudio.Layout
 function WoWUIStudio.Viewport()
     return L.viewport(UIParent:GetWidth(),UIParent:GetHeight())
@@ -8,28 +8,30 @@ end
 local function place(ctx,p)
     local parent = ctx.parent
     local base = parent and parent.rect or WoWUIStudio.Viewport()
-    local r = L.solve(base,p)
+    local r = L.solve(base,L.localProps(base,p,ctx.owner.slot))
     local f = ctx.owner.frame
     f:ClearAllPoints()
     f:SetScale(r.native/base.native)
     f:SetWidth(r.extentX/r.native)
     f:SetHeight(r.extentY/r.native)
-    f:SetPoint("BOTTOMLEFT",parent and parent.frame or UIParent,"BOTTOMLEFT",
+    f:SetPoint("BOTTOMLEFT",parent and parent.frame or ctx.preview or UIParent,"BOTTOMLEFT",
         (r.startX-base.startX)/r.native,(r.startY-base.startY)/r.native)
     ctx.owner.rect,ctx.owner.base = r,base
 end
 
 local function create(ctx, def)
     local instance = {}
+    local carriers=ctx.row and rows or pool
     function instance:OnInit()
-        local parent = ctx.parent and ctx.parent.frame or UIParent
-        local f = table.remove(pool)
+        local parent = ctx.parent and ctx.parent.frame or ctx.preview or UIParent
+        local f = table.remove(carriers)
         if not f then
             f = CreateFrame("Frame", nil, UIParent)
             total = total + 1
         end
         self.frame, ctx.owner.frame = f, f
         f:Hide()
+        if f.SetAlpha then f:SetAlpha(1) end
         f:SetParent(parent)
         self:Relayout()
     end
@@ -43,7 +45,7 @@ local function create(ctx, def)
         f:ClearAllPoints()
         f:SetParent(UIParent)
         self.frame, ctx.owner.frame = nil, nil
-        pool[#pool+1] = f
+        carriers[#carriers+1] = f
     end
     return instance
 end

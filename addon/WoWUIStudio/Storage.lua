@@ -37,10 +37,10 @@ function P.Get()
     return nil, "Runtime unavailable"
 end
 local function checkBounds(order)
-    local rects = {}
+    local rects,managed = {},studio.Layout.managed(order)
     for _,obj in ipairs(order) do
         local parent = rects[obj.parentId] or studio.Viewport()
-        rects[obj.id] = studio.Layout.solve(parent,obj.components[1].properties)
+        rects[obj.id] = studio.Layout.solve(parent,studio.Layout.localProps(parent,obj.components[1].properties,managed[obj.id]))
     end
 end
 
@@ -113,13 +113,14 @@ function S.Load()
             for _,g in pairs(data.graphs) do g.variables={} end
             for _,s in ipairs(data.scenes) do s.variables={} end
         end
+        if data.schemaVersion==6 then data.schemaVersion,data.templates=7,{} end
         local index = M.index(data)
         -- Reject unsafe computed bounds before publishing migrated data.
         for _,order in pairs(index.order) do checkBounds(order) end
         database, WoWUIStudioDB = db, db
         -- Keep the original SavedVariables tree until legacy scenes start successfully.
         project,persisted = data,db.project
-        if legacy == 6 then save(data) end
+        if legacy == 7 then save(data) end
         local failure
         for _, scene in ipairs(data.scenes) do
             if scene.enabled then
@@ -128,7 +129,7 @@ function S.Load()
             end
         end
         if failure then error(failure) end
-        if legacy ~= 6 then save(data) end
+        if legacy ~= 7 then save(data) end
         if studio.GraphRuntime then studio.GraphRuntime.Sync(index) end
         return true
     end)
@@ -146,7 +147,9 @@ function S.Save()
     end)
 end
 
+local draft
 local function newId(index)
+    if draft then draft.nextId=draft.nextId+1 return "row-"..(draft.nextId-1) end
     local data = index.project
     local id = "ui-" .. data.nextId
     data.nextId = data.nextId + 1
@@ -166,9 +169,16 @@ function P.Revision() return revision end
 local function edit(change)
     return guarded(function()
         checkStorage()
-        local data = M.copy(project)
+        local data = draft and studio.Templates.document(draft,project) or M.copy(project)
         local id, result, changed = change(data, M.index(data))
         if id == unchanged then return true end
+        if draft then
+            assert(id=="template-preview" and #data.scenes==1,"Выйдите из шаблона")
+            local plan=studio.Templates.plan(data,draft)
+            checkBounds(plan.order)
+            assert(apply(id,plan.order,changed))
+            return result or true
+        end
         local index = M.index(data)
         local scene = index.scenes[id]
         local order = scene and scene.enabled and index.order[id] or nil
@@ -375,5 +385,93 @@ function S.EditGraph(id, operation, metadata)
             studio.GraphRuntime.Sync(idx)
         end
         return result or true
+    end)
+end
+
+local templateEdit=S.EditGraph
+function P.Template(action,id,name,kind)
+    if not studio.Editor.open then return fail("Нужен Edit") end
+    return templateEdit(nil,function(_,alloc,_,idx)
+        local templates=idx.project.templates
+        if action=="create" then
+            local t=studio.Templates.branch(idx,id,name,kind)
+            t.id=alloc()
+            templates[t.id]=t
+            return t.id
+        end
+        local t=assert(templates[id],"Нет шаблона")
+        if action=="delete" then templates[id]=nil
+        elseif action=="duplicate" then
+            t=M.copy(t)
+            t.name,t.id=name or t.name.." • копия",alloc()
+            templates[t.id]=t
+        elseif action=="rename" then t.name=name
+        elseif action=="save" then
+            assert(name.id==id and name.generation==t.generation,"Шаблон изменился")
+            t=M.copy(name)
+            t.generation=t.generation+1
+            templates[id]=t
+            studio.Templates.preflight(idx,t)
+        else error("template action") end
+        return t.id
+    end)
+end
+
+-- Reuse the same object mutations on an isolated local document, never save its scene.
+function S.EditDraft(t,fn,...)
+    if InCombatLockdown() or busy or draft then return nil,"Edit unavailable" end
+    local copy=M.copy(t)
+    draft=copy
+    local ok,result,err=pcall(fn,...)
+    draft=nil
+    if not ok then return nil,result end
+    if not result then return nil,err end
+    return result,nil,copy
+end
+function S.ShowDraft(t)
+    return guarded(function()
+        local index=M.index(project)
+        assert(not index.ids["template-preview"],"ID template-preview занят")
+        for id in pairs(index.ids) do assert(not id:match("^row%-%d+$"),"ID "..id.." занят") end
+        local plan=studio.Templates.plan(project,t)
+        return assert(apply("template-preview",plan.order))
+    end)
+end
+function S.CloseDraft()
+    if R.IsSceneLoaded("template-preview") and not InCombatLockdown() then apply("template-preview") end
+end
+function P.SetRow(id,key,b)
+    if not draft then return fail("Откройте шаблон") end
+    return componentEdit(id,function(c)
+        c.row=c.row or {}
+        c.row[key]=b and M.copy(b)
+        if not next(c.row) then c.row=nil end
+        return id
+    end)
+end
+
+-- Only resources explicitly created with this optional example belong to it.
+function P.ViewLab(id,manifest)
+    return edit(function(data,idx)
+        assert(studio.Editor.open,"Нужен Edit")
+        local scene=assert(idx.scenes[id])
+        if manifest then
+            scene.viewLab=M.copy(manifest)
+        else
+            local owned=assert(scene.viewLab)
+            remove(data.scenes,id)
+            for _,s in ipairs(data.scenes) do
+                for _,o in ipairs(s.objects) do
+                    for _,c in ipairs(o.components) do
+                        assert(not owned.graphs[c.properties.graphId],"Использует "..c.id)
+                    end
+                end
+            end
+            for key in pairs(owned.graphs) do data.graphs[key]=nil end
+            for key in pairs(owned.templates) do data.templates[key]=nil end
+            data.records[owned.record]=nil
+            studio.State.Validate(data)
+        end
+        return id
     end)
 end

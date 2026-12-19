@@ -46,10 +46,13 @@ local function retire(scene, keep, active)
 end
 
 local function populate(scene, order, active)
+    local slots=studio.Layout.managed(order)
     for _, obj in ipairs(order) do
         local parent = objects[obj.parentId]
         local owner = objects[obj.id] or {id=obj.id, sceneId=scene.id}
         objects[obj.id], scene.objects[obj.id] = owner, owner
+        local reposition=owner.slot or slots[obj.id] or parent and parent.reposition
+        owner.slot,owner.reposition=slots[obj.id],reposition
         owner.active = active[obj.id]
         local secure = false
         for _, c in ipairs(obj.components) do
@@ -60,6 +63,9 @@ local function populate(scene, order, active)
             if not e then
                 local spec = assert(studio.Components.GetType(c.type))
                 local ctx = {secure=secure, owner=owner, parent=parent, sceneId=scene.id}
+                if scene.id=="template-preview" and studio.Editor and studio.Editor.templateLayer then
+                    ctx.preview=studio.Editor.templateLayer
+                end
                 local instance = spec.create(ctx, studio.Model.copy(c))
                 assert(type(instance) == "table", "invalid instance " .. c.type)
                 e = {id=c.id, sceneId=scene.id, instance=instance, active=false}
@@ -67,6 +73,7 @@ local function populate(scene, order, active)
                 scene.list[#scene.list+1] = e
                 invoke(e, "OnInit")
             else
+                if reposition and c.type=="Transform" then invoke(e,"Relayout") end
                 scene.list[#scene.list+1] = e
             end
             if active[c.id] and not e.active then
@@ -173,6 +180,7 @@ function R.Relayout()
             failure = id..": "..tostring(err)
         end
     end
+    if studio.Views then studio.Views.Sync(studio.Model.index(studio.Project.Get())) end
     if failure then
         if studio.GraphRuntime then studio.GraphRuntime.Sync() end
         return studio.CoreError(failure)

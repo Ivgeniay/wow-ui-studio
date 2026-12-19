@@ -1,7 +1,7 @@
 local w=WoWUIStudio
 local E,P,R=w.Editor,w.Project,w.Runtime
 local button,line=E.button,E.line
-local order={Behavior=true,
+local order={Behavior=true,Layout=true,CollectionView=true,
     Transform="anchoredPositionX anchoredPositionY sizeDeltaX sizeDeltaY scaleX scaleY pivotX pivotY anchorMinX anchorMinY anchorMaxX anchorMaxY",
     Texture="spellId layer color",
     Text="text font horizontal vertical color",
@@ -113,7 +113,7 @@ local function form(p,c)
             p.y=p.y+28
             if key=="spellId" then preview(p,key,v) end
         end
-        if f.bind then
+        if f.bind and not E.template then
             E.bindingRow(p,c,key,function() collect() E.openTool(c,key) end)
         end
     end
@@ -187,7 +187,7 @@ function E.components(p,o)
     end,true)
     if E.menu=="add" then
         for _,key in ipairs(w.Components.List()) do
-            if order[key] and key~="Transform" then
+            if order[key] and (not E.template or w.Templates.allowed[key]) and key~="Transform" then
                 line(p,key,function()
                     E.component=key
                     E.change(P.AddComponent,false,o.id,key)
@@ -227,7 +227,13 @@ function E.components(p,o)
                 line(p,reason or (c.properties.key=="" and "Пустая клавиша • снято" or
                     (actual and actual.active and "Приостановлено до Play" or "Проверьте сцену, объект и SecureAction")))
             end
-            if c.type=="Behavior" then E.behavior(p,c) else form(p,c) end
+            if c.type=="Behavior" then E.behavior(p,c)
+            elseif c.type=="Layout" or c.type=="CollectionView" then E.layoutForm(p,c)
+            else
+                if c.type=="Transform" and E.managed(o.id) then line(p,"Layout управляет позицией и размером") end
+                form(p,c)
+                if E.template then E.rowForm(p,c) end
+            end
         end
     end
 end

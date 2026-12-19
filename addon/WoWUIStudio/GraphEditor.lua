@@ -237,7 +237,7 @@ redraw=function()
     side.y=side.y+28
     local ok,err=pcall(w.GraphRuntime.Check,E.idx,E.idx.objects[E.id],v.g)
     v.error=not ok and tostring(err) or nil
-    v.status=button(side,5,316,"")
+    v.status=button(side,5,316,"",function() DEFAULT_CHAT_FRAME:AddMessage(v.status.tip) end)
     side.y=side.y+28
     message(v.notice or v.error or "Ready • "..v.g.name)
     if v.error then E.tint(v.status,.5,.15,.13) end

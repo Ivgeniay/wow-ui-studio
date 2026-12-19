@@ -135,5 +135,5 @@ WoWUIStudioDB = nil
 login()
 SlashCmdList.WOWUISTUDIO("core")
 assert(chat[#chat]:find("0.8.0",1,true) and chat[#chat]:find("готов") and chat[#chat]:find("1/1"))
-assert(chat[#chat]:find("схема 6"))
+assert(chat[#chat]:find("схема 7"))
 print("Runtime mocks OK")

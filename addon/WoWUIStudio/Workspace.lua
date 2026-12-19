@@ -172,6 +172,7 @@ function E.resetUI()
     local message="Компоновка редактора сброшена. Пользовательские сцены не затронуты."
     if E.open and not InCombatLockdown() then
         E.moving=nil
+        E.leaveTemplate()
         E.cancel()
         E.loadWorkspace()
         message=message.." Черновики отменены."

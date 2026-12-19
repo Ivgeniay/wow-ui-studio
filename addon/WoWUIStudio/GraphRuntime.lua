@@ -126,6 +126,7 @@ local function drain()
         end
         if i.size>0 then table.insert(ready,i) end
     end
+    if w.Views then w.Views.Flush() end
     if #ready==0 and #delayed==0 then frame:SetScript("OnUpdate",nil) end
 end
 local function dropped(i,key)
@@ -169,7 +170,7 @@ local function release(i)
                 if owners[id][k]==i.id then owners[id][k],removed[k]=nil,true end
             end
             if not next(owners[id]) then owners[id]=nil end
-            B.Release(id,removed)
+            if removed.Items then w.Views.Release(id) else B.Release(id,removed) end
         end
     end
 end
@@ -204,7 +205,11 @@ function A.Check(idx,obj,g,instance)
                 local c=resolve(idx,obj,p)
                 if instance then instance.dependencies[c.id]=assert(R.Generation(c.id),"Unavailable "..c.id) end
                 for _,k in ipairs(p.d.writes or {}) do
-                    assert(w.Components.GetType(c.type).fields[k].bind,"forbidden field")
+                    if k=="Items" then
+                        local t=idx.project.templates[c.properties.templateId]
+                        assert(c.properties.variable=="","Items • владелец Scene List "..c.id)
+                        assert(t and p.c.kind=="List<"..t.itemType..">","Items • несовместимый шаблон "..c.id)
+                    else assert(w.Components.GetType(c.type).fields[k].bind,"forbidden field") end
                     assert(type(c.bindings)~="table" or not c.bindings[k],"Binding "..c.id.."."..k)
                     if instance then
                         assert(A.Free(c.id,k))
@@ -242,12 +247,14 @@ local function start(idx,obj,i)
     live[i.id]=i
 end
 function A.Pause()
+    w.Views.Pause()
     for _,i in pairs(live) do release(i) end
     failed={}
 end
 function A.Sync(idx)
     idx=idx or w.Model.index(w.Project.Get())
     w.State.Sync(idx)
+    w.Views.Sync(idx)
     for id,record in pairs(losses) do
         local c=idx.components[id]
         if not c or record.graph~=c.properties.graphId or not R.IsSceneLoaded(record.scene) then losses[id]=nil end

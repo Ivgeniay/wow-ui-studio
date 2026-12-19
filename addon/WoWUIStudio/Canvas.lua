@@ -63,6 +63,7 @@ local function down(f,mouse)
     if mouse=="LeftButton" and E.pickObject(id,"Canvas") then return end
     if E.peek or E.moving then return end
     if E.id~=id then E.select(id) return end
+    if E.managed(id) then return E.note("Положение задаёт Layout") end
     if E.locked or mouse~="LeftButton" or not E.object then return end
     local g=R.Geometry(id)
     if not g then return end
@@ -146,7 +147,7 @@ function E.canvas()
         end
         if chosen then markers(f,g.base,g.rect,E.object.components[1].properties)
         else for _,t in ipairs(f.dots) do t:Hide() end end
-        if chosen and not E.locked then f.handle:Show() else f.handle:Hide() end
+        if chosen and not E.locked and not E.managed(g.id) then f.handle:Show() else f.handle:Hide() end
         f:Show()
     end
     for i=#list+1,#E.targets do E.targets[i]:Hide() end

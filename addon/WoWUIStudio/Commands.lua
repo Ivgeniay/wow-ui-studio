@@ -28,6 +28,14 @@ local function status(data)
 end
 
 function studio.Command(message)
+    local view=message:match("^views%s*(%S*)$")
+    if view then return studio.Views.Report(view) end
+    local action=message:match("^viewdemo%s+(%w+)$")
+    if action then
+        local ok,result=pcall(studio.ViewDemo,action)
+        if ok then return result end
+        return nil,tostring(result)
+    end
     if message=="statedemo" then
         local ok,result=pcall(studio.StateDemo)
         if ok then return result end

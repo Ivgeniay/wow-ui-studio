@@ -46,7 +46,7 @@ end
 WoWUIStudioDB = {schemaVersion=1, x=89, y=-22, size=47}
 assert(boot())
 local db = WoWUIStudioDB
-assert(db.schemaVersion == 1 and db.project.schemaVersion == 6 and db.project.nextId == 1)
+assert(db.schemaVersion == 1 and db.project.schemaVersion == 7 and db.project.nextId == 1)
 assert(db.x == 89 and db.y == -22 and db.size == 47 and #frames == 0)
 assert(R.IsSceneLoaded("scene-main") and #P.Get().scenes == 1)
 assert(command("smoke create"))

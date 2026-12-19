@@ -62,7 +62,7 @@ end
 
 function M.index(project, legacyVersion)
     local migrating = legacyVersion == 1
-    assert(type(project) == "table" and project.schemaVersion == (legacyVersion or 6), "unsupported project schema")
+    assert(type(project) == "table" and project.schemaVersion == (legacyVersion or 7), "unsupported project schema")
     if not migrating then
         local n = project.nextId
         assert(type(n) == "number" and n % 1 == 0 and n >= 1 and n <= 1e12, "invalid nextId")
@@ -88,6 +88,7 @@ function M.index(project, legacyVersion)
                 assert(id==item.id,"declaration key")
             end
         end
+        declarations(project.templates)
         declarations(project.records)
         for _,t in pairs(project.records) do declarations(t.fields) end
         for _,s in ipairs(project.scenes) do declarations(s.variables) end
@@ -141,6 +142,7 @@ function M.index(project, legacyVersion)
         end
         for _, obj in ipairs(scene.objects) do visit(obj) end
     end
+    if not legacyVersion and studio.Templates then studio.Templates.validate(index) end
     return index
 end
 

@@ -92,7 +92,7 @@ local function up(_,mouse)
     E.stopTree()
     if not d.active then return E.select(d.id) end
     if not target then return E.cancel() end
-    local ok,err=P.MoveObject(d.id,target,zone)
+    local ok,err=E.execute(P.MoveObject,d.id,target,zone)
     if ok then
         if zone=="child" or zone=="root" then E.fold[target]=nil end
         E.treeRev=nil
@@ -154,6 +154,7 @@ end
 E.line=line
 function E.inspect(p)
     local o,s,id=E.object,E.scene,E.id
+    if E.templateHeader(p) then return end
     if not s then return line(p,"Выберите строку или нажмите + Сцена") end
     local entry=o or s
     local loaded=R.IsSceneLoaded(s.id)
@@ -206,4 +207,5 @@ function E.inspect(p)
     end
     line(p,"|cffffab96Удалить "..(o and "объект" or "сцену"),function() E.confirm=id E.refresh(true) end)
     if o then E.components(p,o) end
+    if not E.template then E.resources(p,o) end
 end

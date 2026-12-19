@@ -1,4 +1,6 @@
 local mock=assert(loadfile("tests/components.lua"))("editor")
+local withView=...=="views"
+if withView then dofile("tests/view_mock.lua")(mock) end
 local party,raid={},{}
 function GetNumPartyMembers() return #party end
 function GetNumRaidMembers() return #raid end
@@ -34,7 +36,7 @@ local old=WoWUIStudioDB.project
 old.graphs[oldGraph].variables=nil
 local oldNext=old.nextId
 old.schemaVersion,old.records,old.scenes[1].variables=5,nil,nil
-assert(mock.boot() and WoWUIStudioDB.project.schemaVersion==6)
+assert(mock.boot() and WoWUIStudioDB.project.schemaVersion==7)
 local w=WoWUIStudio
 local P,R,G,S,A,E=w.Project,w.Runtime,w.Graph,w.State,w.GraphRuntime,w.GameEvents
 local migrated=P.Get()
@@ -153,6 +155,30 @@ local warm=cycle()
 for j=1,10 do assert(warm==cycle()) end
 print("unloaded frames/handlers x10",warm)
 assert(R.LoadScene(scene))
+local attached
+if withView then
+    w.Editor.open=true A.Pause()
+    local o=assert(P.CreateObject(scene,"Viewer",nil,{sizeDeltaY=150}))
+    local sample=assert(P.CreateObject(scene,"Text"))
+    assert(P.AddComponent(sample,"Text"))
+    local id=assert(P.Template("create",sample,"Label",r))
+    local t=P.Get().templates[id]
+    t.objects[1].components[2].row={text={source="Item."..dmg}}
+    assert(P.Template("save",id,t))
+    assert(P.RemoveObject(sample))
+    attached=assert(P.AddComponent(o,"CollectionView",{templateId=id}))
+    g=assert(G.Create("Sorted"))
+    local list="List<"..r..">"
+    local vals=node("Map.Values",{kind=map})
+    link(node("Variable.Get",{var=stats}),"value",vals,"source")
+    local sort=node("List.SortByField",{kind=list,field=dmg,descending=true})
+    link(vals,"value",sort,"source")
+    local output=node("Set.CollectionView.Items",{kind=list})
+    link(sort,"value",output,"value")
+    link(node("Variable.Changed",{var=stats}),"exec",output)
+    assert(P.AddComponent(o,"Behavior",{graphId=g}))
+    w.Editor.open=nil A.Sync()
+end
 local rev,db=P.Revision(),WoWUIStudioDB.project
 local hits,expected,maxDelay,start=E.parsed,{},0,os.clock()
 local scans=E.scans
@@ -187,7 +213,13 @@ mock.combat(false)
 w.Model.copy=copy
 local elapsed=os.clock()-start
 assert(E.parsed-hits==6000 and large==0 and E.scans-scans==60)
-assert(copiedRows==12000,copiedRows)
+if attached then
+    local v=w.Views.Inspect(attached)
+    assert(v.count==3 and not v.error and v.rows[1].context.Item[dmg]==16800)
+    for i=1,100 do tick() end
+    assert(w.Views.Inspect(attached).draws==v.draws)
+    print("Replay draws, idle delta, writes",v.draws,0,select(2,read(stats)))
+else assert(copiedRows==12000,copiedRows) end
 assert(P.Revision()==rev and db==WoWUIStudioDB.project)
 local rows,version=read(stats)
 assert(version==6000 and not rows.NPC and read(groups)==60,A.Report(collector))
@@ -224,6 +256,7 @@ fire("PLAYER_ENTERING_WORLD")
 for j=1,520 do log("SWING_DAMAGE","0x1",1,-1) end
 assert(A.Inspect(collector).drops["On.Damage"]==8 and A.Report(collector):find("INCOMPLETE"))
 assert(A.Stats().pending==1024)
+print("Overload pending/dropped",A.Stats().pending,A.Inspect(collector).drops["On.Damage"]+A.Inspect(collector2).drops["On.Damage"])
 w.Editor.open=true A.Pause()
 w.Editor.open=nil A.Sync()
 assert(A.Stats().pending==0 and read(stats)["0x4"][dmg]==2)

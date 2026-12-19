@@ -20,9 +20,12 @@ Graph.lua
 Nodes.lua
 State.lua
 Collections.lua
+Templates.lua
+Views.lua
 GameEvents.lua
 GraphRuntime.lua
 GraphDemo.lua
+ViewDemo.lua
 Demo.lua
 Editor.lua
 Workspace.lua
@@ -33,5 +36,6 @@ Picker.lua
 Canvas.lua
 StateEditor.lua
 GraphEditor.lua
+TemplateEditor.lua
 Commands.lua
 HunterButton.lua

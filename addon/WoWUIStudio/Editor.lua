@@ -40,6 +40,7 @@ local function dispatch(f)
     if f.run and not E.peek then f.run() end
 end
 local function escape()
+    if E.optionsOpen then return E.hideOptions() end
     if E.peek then return E.cancelPicking() end
     if E.tool and not E.moving then return E.closeTool() end
     if E.moving then
@@ -199,7 +200,7 @@ local function setup()
         DEFAULT_CHAT_FRAME:AddMessage("WUIS • "..E.resetUI())
     end)
     bar.y=61
-    E.status=E.button(bar,6,468,"")
+    E.status=E.button(bar,6,468,"",function() DEFAULT_CHAT_FRAME:AddMessage(E.status.tip) end)
     local cancel=CreateFrame("Frame","WUISCancelEdit",root)
     cancel:Hide()
     cancel:SetScript("OnHide",function() if E.open and not E.resetting then escape() end end)
@@ -212,6 +213,8 @@ function E.note(text)
 end
 
 function E.refresh(first)
+    E.hideOptions()
+    E.stopSample()
     E.closeGraph()
     if E.tool then E.closeTool() end
     E.live={}
@@ -224,6 +227,7 @@ function E.refresh(first)
     E.resetting=false
     E.rev=P.Revision()
     E.data=assert(P.Get())
+    if E.template then E.data=w.Templates.document(E.template,E.data) end
     E.idx=w.Model.index(E.data)
     E.object=E.idx.objects[E.id]
     E.scene=E.idx.scenes[E.id] or (E.object and E.idx.owner[E.id])
@@ -260,7 +264,7 @@ end
 function E.change(fn,selectResult,...)
     if not E.open or InCombatLockdown() then return end
     if E.rev~=P.Revision() then E.cancel() return E.note("Проект изменился. Повторите операцию") end
-    local ok,err=fn(...)
+    local ok,err=E.execute(fn,...)
     if not ok then
         if E.rev~=P.Revision() then E.cancel() end
         E.note("|cffffa080Ошибка • "..tostring(err).."|r")
@@ -274,12 +278,17 @@ end
 
 local function resume()
     E.pending=nil
+    w.Storage.CloseDraft()
+    w.Views.StopSample()
+    w.Views.Pause()
     w.GraphRuntime.Sync()
     local ok,err=R.PauseBindings(false)
     if not ok then DEFAULT_CHAT_FRAME:AddMessage("WUIS • Не восстановлены клавиши: "..err) end
 end
 function E.close(combat)
     if not E.open then return "Play" end
+    E.hideOptions()
+    E.leaveTemplate()
     E.closeGraph()
     E.moving,E.waitShift=nil,nil
     E.open,E.drag,E.menu,E.confirm,E.draft,E.apply=nil,nil,nil,nil,nil,nil

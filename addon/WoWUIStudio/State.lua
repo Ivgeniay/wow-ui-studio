@@ -142,6 +142,7 @@ function S.Usage(data,id)
             for _,k in ipairs({"var","kind","field"}) do use(n.config[k],n.id) end
         end
     end
+    for _,t in pairs(data.templates) do use(t.itemType,t.id) end
     return refs
 end
 function S.Edit(action,parent,id,name,t,default)
@@ -222,6 +223,11 @@ local function cell(scope,id)
 end
 function S.Bind(p,scope)
     p.cell=assert(cell(scope,p.c.var),"state unavailable")
+end
+function S.Listen(scope,id,fn)
+    local c=assert(cell(scope,id),"Scene List unavailable")
+    c.listeners[fn]=true
+    return function() c.listeners[fn]=nil end
 end
 function S.Read(scope,id)
     local c=cell(scope,id)

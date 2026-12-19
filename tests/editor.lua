@@ -751,6 +751,7 @@ local key=assert(P.AddComponent(three,"KeyBinding"))
 assert(E.toggle())
 assert(loadfile("tests/graph_editor.lua"))(mock,click,focus,one,function(a,b) x,y=(100+a)*scale,(900-b)*scale end,
     function(on) shift=on E.updatePicking() end)
+assert(loadfile("tests/template_editor.lua"))(mock,click)
 mouse(E.windows.tree.grip,"Down")
 x=x+80
 mouse(E.windows.tree.grip,"Up")

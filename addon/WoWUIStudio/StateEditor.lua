@@ -153,7 +153,7 @@ function E.options(g,d,offer)
         for _,t in ipairs(types(true)) do
             local kind,element=S.Parts(t)
             local category=d.category
-            if category=="Flow" or category==kind or category=="Record" and not kind and S.Record(E.data,t) then
+            if category=="Components" and kind=="List" or category=="Flow" or category==kind or category=="Record" and not kind and S.Record(E.data,t) then
                 local label=S.Label(E.data,t)
                 if d.fields.field then
                     local r=S.Record(E.data,element)

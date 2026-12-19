@@ -114,3 +114,54 @@ function L.drag(parent,p,r,dx,dy,resize)
     end
     return patch
 end
+
+-- Allocation is expressed in parent units, before applying inherited world scale.
+function L.capacity(base,p)
+    local horizontal=p.direction=="Horizontal"
+    local x,y=base.logicalX-p.left-p.right,base.logicalY-p.top-p.bottom
+    if math.min(x,y)<=0 then return 0 end
+    return math.floor(((horizontal and x or y)+p.spacing)/(p.size+p.spacing))
+end
+
+function L.arrange(base,props,p,index)
+    local t=WoWUIStudio.Model.copy(props)
+    local h=p.direction=="Horizontal"
+    local offset=(index-1)*(p.size+p.spacing)
+    for _,a in ipairs(axes) do
+        local x=a=="X"
+        local main=x==h
+        local scale=t["scale"..a]
+        local length=base["logical"..a]
+        local near,far=x and p.left or p.top,x and p.right or p.bottom
+        local available=math.max(1,length-near-far)
+        local span=length*(t["anchorMax"..a]-t["anchorMin"..a])
+        local extent=math.max(1,span+t["sizeDelta"..a])*scale
+        if main then extent=p.size
+        elseif p.align=="Stretch" then extent=available end
+        local shift=main and offset or (available-extent)*({Start=0,Center=.5,End=1,Stretch=0})[p.align]
+        local start=x and near+shift or length-near-shift-extent
+        t["anchorMin"..a],t["anchorMax"..a]=0,0
+        t["sizeDelta"..a]=extent/scale
+        t["anchoredPosition"..a]=start+extent*t["pivot"..a]
+    end
+    return t
+end
+
+function L.managed(order)
+    local groups,slots={},{}
+    for _,o in ipairs(order) do
+        local g=groups[o.parentId]
+        if g and o.enabled then
+            g.count=g.count+1
+            slots[o.id]={layout=g.props,index=g.count}
+        end
+        for _,c in ipairs(o.components) do
+            if c.type=="Layout" and c.enabled then groups[o.id]={props=c.properties,count=0} end
+        end
+    end
+    return slots
+end
+function L.localProps(base,props,slot)
+    if slot then return L.arrange(base,props,slot.layout,slot.index) end
+    return props
+end
