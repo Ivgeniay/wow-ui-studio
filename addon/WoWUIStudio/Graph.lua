@@ -65,7 +65,7 @@ local function validate(d,c)
 end
 
 -- Structural validation also runs for drafts. Reachability and required inputs are launch checks.
-local function compile(g,draft)
+local function compile(g,draft,project)
     assert(#g.nodes<=G.maxNodes and #g.edges<=G.maxEdges,"graph size limit")
     local plan={byId={},list={},events={}}
     local at="graph"
@@ -76,6 +76,10 @@ local function compile(g,draft)
             if not d or n.version~=d.version then
                 assert(draft,"unsupported "..tostring(n.type).." v"..tostring(n.version))
                 d=nil
+            end
+            if d and d.resolve then
+                project=project or w.Project.Get()
+                d=w.State.Resolve(project,g,n)
             end
             if d and not draft then
                 assert(n.enabled~=false,"disabled node")
@@ -121,6 +125,29 @@ local function compile(g,draft)
                 for root in pairs(p.roots) do dest.roots[root]=true end
             end
         end
+        -- Track loop context independently of event roots, including converging exec paths.
+        local seen={}
+        local function scope(p,loop)
+            if not p then return end
+            local key=p.id.."@"..(loop and loop.id or "")
+            if seen[key] then return end
+            seen[key]=true
+            for _,edge in pairs(p.data) do
+                if edge.node.d.loop then assert(edge.node==loop,"ForEach body scope")
+                else scope(edge.node,loop) end
+            end
+            if p.d and p.d.loop then
+                assert(not loop,"nested ForEach")
+                scope(p.exec.body,p)
+                scope(p.exec.done)
+            elseif p.d and not p.d.subscribe then
+                for _,child in pairs(p.exec) do scope(child,loop) end
+            end
+        end
+        for _,p in ipairs(plan.list) do
+            if p.d and p.d.loop then scope(p) end
+        end
+        for _,p in ipairs(plan.events) do scope(p.exec.exec) end
         -- Propagate all consuming event contexts backwards through pure dependencies.
         for _,p in ipairs(sorted) do
             at=p.id
@@ -143,14 +170,24 @@ local function compile(g,draft)
     if not ok then error(at.." • "..tostring(err),0) end
     return plan
 end
-function G.Compile(g)
-    local ok,p=pcall(compile,g)
+function G.ValidateDraft(g,project) compile(g,true,project) end
+function G.Compile(g,project)
+    local ok,p=pcall(compile,g,false,project)
     if ok then return p end
     return nil,tostring(p)
 end
 -- Storage supplies the atomic edit closure. The compiler above needs no active project.
 local edit=w.Storage and w.Storage.EditGraph
 if w.Storage then w.Storage.EditGraph=nil end
+function G.Declare(fn)
+    return edit(nil,function(_,alloc,_,idx)
+        assert(w.Editor.open,"Только Edit")
+        local data=idx.project
+        local result=fn(data,alloc)
+        w.State.Validate(data)
+        return result
+    end)
+end
 local function nameOf(name)
     assert(stringValue(name) and name:find("%S"),"Введите имя")
     return name
@@ -158,7 +195,7 @@ end
 function G.Create(name)
     return edit(nil,function(_,allocate,graphs)
         local id=allocate()
-        graphs[id]={id=id,name=nameOf(name),generation=1,nodes={},edges={}}
+        graphs[id]={id=id,name=nameOf(name),generation=1,variables={},nodes={},edges={}}
         return id
     end)
 end
@@ -188,6 +225,7 @@ end
 local function connect(g,allocate,a,out,b,input,replace)
     local src,dst=assert(G.Find(g,a)),assert(G.Find(g,b))
     local def=assert(G.defs[src.type])
+    if def.resolve then def=w.State.Resolve(w.Project.Get(),g,src) end
     assert(def.version==src.version and assert(G.defs[dst.type]).version==dst.version,"unsupported")
     for i=#g.edges,1,-1 do
         local e=g.edges[i]
@@ -212,6 +250,7 @@ function G.Add(id,key,values,x,y,link)
         local n={id=alloc(),type=key,version=d.version,config=c,position=position(x or 0,y or 0)}
         assert(#g.nodes<G.maxNodes,"node limit")
         table.insert(g.nodes,n)
+        if d.resolve then compile(g,true) end
         if link then connect(g,alloc,link.from,link.out,n.id,link.input) end
         return n.id
     end)
@@ -223,6 +262,7 @@ function G.Configure(id,node,patch)
         assert(n.version==d.version,"unsupported version")
         for k,v in pairs(patch) do n.config[k]=copy(v) end
         validate(d,n.config)
+        if d.resolve then compile(g,true) end
     end)
 end
 function G.Remove(id,item)

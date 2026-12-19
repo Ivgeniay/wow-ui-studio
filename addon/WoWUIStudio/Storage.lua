@@ -47,6 +47,10 @@ end
 function P.Validate(data)
     local ok, err = pcall(function()
         local index = M.index(M.copy(data))
+        if studio.State then
+            studio.State.Validate(index.project)
+            for _,g in pairs(index.project.graphs) do studio.Graph.ValidateDraft(g,index.project) end
+        end
         -- Explicit validation is strict. Loading keeps broken links repairable.
         for _,c in pairs(index.components) do
             if c.bindings~=nil then
@@ -104,13 +108,18 @@ function S.Load()
         if legacy == 1 or legacy == 2 or legacy == 3 or legacy == 4 then
             data.schemaVersion,data.graphs = 5,{}
         end
+        if data.schemaVersion==5 then
+            data.schemaVersion,data.records=6,{}
+            for _,g in pairs(data.graphs) do g.variables={} end
+            for _,s in ipairs(data.scenes) do s.variables={} end
+        end
         local index = M.index(data)
         -- Reject unsafe computed bounds before publishing migrated data.
         for _,order in pairs(index.order) do checkBounds(order) end
         database, WoWUIStudioDB = db, db
         -- Keep the original SavedVariables tree until legacy scenes start successfully.
         project,persisted = data,db.project
-        if legacy == 5 then save(data) end
+        if legacy == 6 then save(data) end
         local failure
         for _, scene in ipairs(data.scenes) do
             if scene.enabled then
@@ -119,7 +128,7 @@ function S.Load()
             end
         end
         if failure then error(failure) end
-        if legacy ~= 5 then save(data) end
+        if legacy ~= 6 then save(data) end
         if studio.GraphRuntime then studio.GraphRuntime.Sync(index) end
         return true
     end)
@@ -185,7 +194,7 @@ end
 function P.CreateScene(name, marker)
     return edit(function(data, idx)
         local id = newId(idx)
-        table.insert(data.scenes, {id=id, name=name, marker=marker, enabled=false, objects={}})
+        table.insert(data.scenes, {id=id, name=name, marker=marker, variables={}, enabled=false, objects={}})
         return id, id
     end)
 end
@@ -337,7 +346,7 @@ end
 
 function studio.CreateSmokeScene()
     return edit(function(data)
-        local scene = {id="wuis-smoke", name="WUIS Smoke", enabled=false, objects={{
+        local scene = {id="wuis-smoke", name="WUIS Smoke", variables={}, enabled=false, objects={{
             id="wuis-probe", name="Probe", enabled=true,
             components={M.component("wuis-position", "Transform", {anchoredPositionX=137})}
         }}}

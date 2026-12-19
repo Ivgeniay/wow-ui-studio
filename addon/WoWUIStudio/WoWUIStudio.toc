@@ -1,6 +1,6 @@
 ## Interface: 30300
 ## Title: WoWUIStudio
-## Version: 0.6.0
+## Version: 0.7.0
 ## SavedVariables: WoWUIStudioDB
 
 Core.lua
@@ -18,6 +18,9 @@ Input.lua
 Storage.lua
 Graph.lua
 Nodes.lua
+State.lua
+Collections.lua
+GameEvents.lua
 GraphRuntime.lua
 GraphDemo.lua
 Demo.lua

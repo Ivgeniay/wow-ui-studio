@@ -27,7 +27,7 @@ end
 assert(mock.boot())
 local old=WoWUIStudioDB.project
 old.schemaVersion,old.graphs=4,nil
-assert(mock.boot() and WoWUIStudioDB.project.schemaVersion==5)
+assert(mock.boot() and WoWUIStudioDB.project.schemaVersion==6)
 local w=WoWUIStudio
 local P,G,A,R,D=w.Project,w.Graph,w.GraphRuntime,w.Runtime,w.GameData
 local function demo(action) return assert(w.Command("graphdemo "..action)) end

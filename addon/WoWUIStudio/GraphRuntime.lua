@@ -1,9 +1,11 @@
 local w=WoWUIStudio
 local G,R,B=w.Graph,w.Runtime,w.Bindings
-local A={limit=256,depth=48,capacity=32,budget=1024,history=32}
+local A={limit=256,depth=48,capacity=32,stream=512,budget=1024,history=32}
 w.GraphRuntime=A
 local live,owners,failed,ready={},{},{},{}
 local frame,generation=nil,0
+local cascade,delayed=nil,{}
+local losses={}
 local function trace(i,message)
     local t=i.trace
     if #t>=A.history then table.remove(t,1) end
@@ -25,6 +27,11 @@ local function invoke(i,event)
         end
     end
     local ctx={log=function(s) trace(i,i.node.." Log "..s) end}
+    function ctx.work(units)
+        i.work=i.work+units
+        assert(i.work<=16384,"collection budget")
+    end
+    local items={}
     function ctx.read(key,params)
         local id=w.GameData.Normalize(key,params)
         if not snapshots[id] then snapshots[id]={w.GameData.Snapshot(key,params)} end
@@ -37,7 +44,8 @@ local function invoke(i,event)
             local src=link.node
             if not memo[src] then
                 charge(src,depth+1)
-                if src.d.subscribe then
+                if src.d.loop then memo[src]=assert(items[src],"ForEach scope")
+                elseif src.d.subscribe then
                     assert(src==event.node,"event scope")
                     memo[src]=event.payload
                 else
@@ -47,9 +55,10 @@ local function invoke(i,event)
             local data=memo[src]
             local v=data[link.port]
             local key=src.id.."."..link.port
-            i.values[key]=v==nil and (data.status or "Unavailable") or B.Describe(v)
+            local scalar=G.types[p.d.inputs[k]]
+            i.values[key]=v==nil and (data.status or "Unavailable") or (scalar and B.Describe(v) or p.d.inputs[k])
             i.node=src.id
-            assert(G.types[p.d.inputs[k]].check(v),key.." "..(data.status or "type error"))
+            assert(scalar and scalar.check(v) or not scalar and type(v)=="table",key.." "..(data.status or "type error"))
             i.node=p.id
             return v
         end
@@ -57,55 +66,102 @@ local function invoke(i,event)
     local function execute(p,depth)
         if not p then return end
         charge(p,depth)
-        local first,second=p.d.run(ctx,inputs(p,depth),p)
+        local first,second,list=p.d.run(ctx,inputs(p,depth),p)
         trace(i,p.id.." "..p.d.key.." → "..tostring(first))
-        if p.d.writes then memo={} end
+        if list then
+            for index,item in ipairs(list) do
+                memo={}
+                items[p]={item=item,index=index}
+                execute(p.exec.body,depth+1)
+            end
+            items[p]=nil
+        end
+        if list or p.d.writes or p.d.stateWrite then memo={} end
         execute(p.exec[first],depth+1)
         if second then execute(p.exec[second],depth+1) end
     end
     trace(i,event.node.id.." "..event.node.d.key)
     execute(event.node.exec.exec,1)
 end
+local function push(i,event)
+    if i.size==0 and not i.running then ready[#ready+1]=i end
+    i.queue[(i.head+i.size)%A.stream]=event
+    i.size=i.size+1
+end
 local function drain()
+    local batch=delayed
+    delayed={}
+    for _,e in ipairs(batch) do
+        local i=e.instance
+        i.latest[e.node]=nil
+        i.waiting=i.waiting-1
+        if not i.muted then push(i,e) end
+    end
     local left=A.budget
     while #ready>0 and left>=A.limit do
         local i=table.remove(ready,1)
-        local event=table.remove(i.queue,1)
+        local event=i.queue[i.head]
+        i.queue[i.head]=nil
+        i.head,i.size=(i.head+1)%A.stream,i.size-1
+        i.work=0
+        cascade=event.chain or {remaining=64}
         i.ops,i.calls=0,i.calls+1
         i.running=true
         local ok,err=pcall(invoke,i,event)
+        cascade=nil
         i.running=nil
-        left=left-math.max(8,i.ops)
+        left=left-math.max(8,i.ops+math.ceil(i.work/64))
         i.total=i.total+i.ops
         if ok then i.streak=0 else
             failure(i,event.node.id.." → "..tostring(i.node).." "..err)
             i.streak=i.streak+1
             if i.streak>=8 then
-                i.muted,i.queue=true,{}
+                for _,queued in pairs(i.queue) do
+                    local key=queued.node.d.key
+                    i.drops[key]=(i.drops[key] or 0)+1
+                end
+                i.muted,i.queue,i.size=true,{},0
                 trace(i,"muted until reactivation")
             end
         end
-        if #i.queue>0 then table.insert(ready,i) end
+        if i.size>0 then table.insert(ready,i) end
     end
-    if #ready==0 then frame:SetScript("OnUpdate",nil) end
+    if #ready==0 and #delayed==0 then frame:SetScript("OnUpdate",nil) end
+end
+local function dropped(i,key)
+    i.drops[key]=(i.drops[key] or 0)+1
 end
 local function enqueue(i,p,payload)
-    if i.muted then return end
-    if #i.queue>=A.capacity then
+    if i.muted then return dropped(i,p.d.key) end
+    local latest=p.d.latest
+    if latest and i.latest[p] then
+        i.latest[p].payload=payload
+        return
+    end
+    if latest and cascade then
+        if cascade.remaining<=0 then return failure(i,p.id.." state feedback limit") end
+        cascade.remaining=cascade.remaining-1
+    end
+    if i.size+i.waiting>=(i.stream and A.stream or A.capacity) then
+        dropped(i,p.d.key)
         i.over=i.over+1
         return failure(i,p.id.." queue overflow")
     end
-    if #i.queue==0 and not i.running then
-        if #ready==0 then frame:SetScript("OnUpdate",drain) end
-        table.insert(ready,i)
-    end
-    table.insert(i.queue,{node=p,payload=payload})
+    if #ready==0 and #delayed==0 and not i.running then frame:SetScript("OnUpdate",drain) end
+    local e={node=p,payload=payload}
+    if latest then
+        e.instance,e.chain=i,cascade
+        i.latest[p]=e
+        i.waiting=i.waiting+1
+        delayed[#delayed+1]=e
+    else push(i,e) end
 end
 local function release(i)
     live[i.id]=nil
+    for n=#delayed,1,-1 do if delayed[n].instance==i then table.remove(delayed,n) end end
     for _,stop in ipairs(i.cleanup) do stop() end
     for n=#ready,1,-1 do if ready[n]==i then table.remove(ready,n) end end
-    if frame and #ready==0 then frame:SetScript("OnUpdate",nil) end
+    if frame and #ready==0 and #delayed==0 then frame:SetScript("OnUpdate",nil) end
     for id,keys in pairs(i.claims) do
         if owners[id] then
             local removed={}
@@ -134,8 +190,15 @@ local function resolve(idx,obj,p)
     return assert(idx.components[p.target],"Unavailable "..kind.." "..ref)
 end
 function A.Check(idx,obj,g,instance)
-    local plan=assert(G.Compile(g))
+    local plan=assert(G.Compile(g,idx.project))
     for _,p in ipairs(plan.list) do
+        if p.d.variable then
+            local scene=idx.owner[obj.id].id
+            assert(p.d.owner==g.id or scene==p.d.owner,"variable scene "..p.c.var)
+            if instance then
+                w.State.Bind(p,p.d.owner==g.id and instance.id or scene)
+            end
+        end
         if p.d.fields.target then
             local ok,err=pcall(function()
                 local c=resolve(idx,obj,p)
@@ -159,6 +222,10 @@ local function start(idx,obj,i)
     local g=assert(idx.project.graphs[i.graph],"missing graph "..i.graph)
     i.version=g.generation
     local plan=A.Check(idx,obj,g,i)
+    for _,p in ipairs(plan.list) do
+        if p.d.stream then i.stream=true end
+        if p.d.roster then table.insert(i.cleanup,w.GameEvents.Acquire()) end
+    end
     if not frame then frame=CreateFrame("Frame") end
     for id,keys in pairs(i.claims) do
         owners[id]=owners[id] or {}
@@ -179,8 +246,13 @@ function A.Pause()
     failed={}
 end
 function A.Sync(idx)
-    if w.Editor and w.Editor.open then return end
     idx=idx or w.Model.index(w.Project.Get())
+    w.State.Sync(idx)
+    for id,record in pairs(losses) do
+        local c=idx.components[id]
+        if not c or record.graph~=c.properties.graphId or not R.IsSceneLoaded(record.scene) then losses[id]=nil end
+    end
+    if w.Editor and w.Editor.open then return end
     for _,i in pairs(live) do
         local g=idx.project.graphs[i.graph]
         local keep=g and i.version==g.generation
@@ -194,8 +266,10 @@ function A.Sync(idx)
                 if c.type=="Behavior" and R.Generation(c.id) and not live[c.id] and c.properties.graphId~="" then
                     generation=generation+1
                     local i={id=c.id,object=obj.id,scene=scene.id,graph=c.properties.graphId,activation=generation,
-                        claims={},dependencies={[c.id]=R.Generation(c.id)},cleanup={},queue={},values={},trace={},
+                        claims={},dependencies={[c.id]=R.Generation(c.id)},cleanup={},queue={},size=0,head=0,drops={},latest={},waiting=0,values={},trace={},
                         errors=0,streak=0,over=0,calls=0,total=0}
+                    if losses[c.id] then i.drops=losses[c.id].drops end
+                    losses[c.id]={scene=i.scene,graph=i.graph,drops=i.drops}
                     local ok,err=pcall(start,idx,obj,i)
                     if not ok then release(i) failed[c.id]=i.graph.." "..tostring(err) end
                 end
@@ -204,10 +278,10 @@ function A.Sync(idx)
     end
 end
 function A.Stats()
-    local s={instances=0,owners=0,pending=0,subscriptions=0,trace=0,handlers=#ready>0 and 1 or 0}
+    local s={instances=0,owners=0,pending=0,subscriptions=0,trace=0,handlers=(#ready>0 or #delayed>0) and 1 or 0}
     for _,i in pairs(live) do
         s.instances=s.instances+1
-        s.pending=s.pending+#i.queue
+        s.pending=s.pending+i.size+i.waiting
         s.trace=s.trace+#i.trace
         s.subscriptions=s.subscriptions+#i.cleanup
     end
@@ -219,17 +293,25 @@ function A.Inspect(id)
     if not i then return nil,failed[id] or "Inactive" end
     return w.Model.copy({activation=i.activation,graph=i.graph,object=i.object,scene=i.scene,errors=i.errors,
         error=i.error,over=i.over,values=i.values,trace=i.trace,calls=i.calls,total=i.total,claims=i.claims,
-        pending=#i.queue,subscriptions=#i.cleanup,muted=i.muted})
+        drops=i.drops,pending=i.size+i.waiting,subscriptions=#i.cleanup,muted=i.muted})
 end
 function A.Report(id)
     local s,d=A.Stats(),w.GameData.Stats()
     local lines={("instances=%d pending=%d owners=%d subs=%d watchers=%d"):format(
         s.instances,s.pending,s.owners,s.subscriptions,d.observations)}
+    local data=w.Project.Get()
+    table.insert(lines,w.GameEvents.Report())
+    if id then w.State.Report(lines,data,id) end
     for k,v in pairs(failed) do if not id or k==id then table.insert(lines,k.." Error "..v) end end
     for k,i in pairs(live) do
         if not id or k==id then
             table.insert(lines,("%s #%d graph=%s self=%s calls=%d ops=%d errors=%d overflow=%d subs=%d %s"):format(
                 k,i.activation,i.graph,i.object,i.calls,i.total,i.errors,i.over,#i.cleanup,i.muted and "Error muted" or i.streak>0 and "Error" or "Running"))
+            for key,n in pairs(i.drops) do table.insert(lines,"INCOMPLETE "..key.." dropped="..n) end
+            if id then
+                w.State.Report(lines,data,i.scene)
+
+            end
             if i.error then table.insert(lines,i.error) end
             if id then
                 for target,keys in pairs(i.claims) do
@@ -240,7 +322,6 @@ function A.Report(id)
             end
         end
     end
-    local data=w.Project.Get()
     for _,scene in ipairs(data and data.scenes or {}) do
         for _,obj in ipairs(scene.objects) do
             for _,c in ipairs(obj.components) do
