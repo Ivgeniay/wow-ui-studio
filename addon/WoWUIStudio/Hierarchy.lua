@@ -164,9 +164,10 @@ function E.requestDelete(id)
             end
         end
     end
-    if E.id~=id and E.draft then return E.note("Закройте форму компонента") end
+    if E.id~=id and E.draft and E.menu~="variables" then return E.note("Закройте форму компонента") end
     local plan,err=P.PlanDelete(id)
     if not plan then return E.note(err) end
+    if E.id~=id then E.draft,E.component,E.menu=nil,nil,nil end
     E.id,E.confirm,E.returnDelete=id,plan,nil
     if E.layout.info.hidden then E.toggleWindow("info") end
     E.raise("info")
@@ -191,7 +192,13 @@ local function review(p,entry,plan)
     for _,text in ipairs(plan.changes) do line(p,text) end
     if #plan.conflicts==0 then
         return line(p,"Да, удалить",function()
-            if E.confirm==plan then E.change(P.CommitDelete,false,plan) end
+            if E.confirm~=plan then return end
+            E.change(P.CommitDelete,false,plan)
+            if E.confirm==plan then
+                local reason=E.status.tip
+                E.cancel()
+                E.note(reason)
+            end
         end,true)
     end
     line(p,"Требуют решения • "..#plan.conflicts)
@@ -222,11 +229,20 @@ local function review(p,entry,plan)
                 local i=index
                 local r=plan.conflicts[i]
                 line(p,r.label)
-                line(p,r.node.." → "..r.target)
+                line(p,(r.node or r.decl).." → "..r.target)
                 line(p,"Показать • "..r.field,function()
                     E.returnDelete,E.confirm=plan.id,nil
-                    E.refresh()
-                    E.showDependency(r)
+                    if r.decl and not E.data.graphs[r.owner] then
+                        if E.idx.scenes[r.owner] then E.id=r.owner end
+                        E.menu,E.draft="variables",{parent=r.owner,id=r.decl}
+                        E.refresh(true)
+                        E.note(r.label)
+                    else
+                        local user=next(r.users)
+                        if user then E.id=E.idx.owner[user].id end
+                        E.refresh()
+                        E.showDependency(r)
+                    end
                 end)
                 if next(r.options) then
                     line(p,"Выбрать замену…",function() plan.pick=i E.refresh() end)

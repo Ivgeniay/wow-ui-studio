@@ -216,6 +216,24 @@ local function resolve(idx,obj,p)
     end
     return assert(idx.components[p.target],"Unavailable "..kind.." "..ref)
 end
+local function checkWrite(idx,p,c,k)
+    if p.d.panel then
+        assert(safePanel(idx,c.id),"SecureAction • связанная ветвь")
+        assert(k~="Scroll" or c.properties.overflow=="Scroll","View • нужен Scroll")
+    elseif k=="Items" then
+        local t=idx.project.templates[c.properties.templateId]
+        assert(c.properties.variable=="","Items • владелец Scene List "..c.id)
+        assert(t and p.c.kind=="List<"..t.itemType..">","Items • несовместимый шаблон "..c.id)
+    else assert(w.Components.GetType(c.type).fields[k].bind,"forbidden field") end
+    assert(type(c.bindings)~="table" or not c.bindings[k],"Binding "..c.id.."."..k)
+end
+function A.CanTarget(idx,node,id)
+    local p={d=G.defs[node.type],c={target=id,kind=node.config.kind}}
+    return pcall(function()
+        local c=resolve(idx,idx.owner[id],p)
+        for _,k in ipairs(p.d.writes or {}) do checkWrite(idx,p,c,k) end
+    end)
+end
 function A.Check(idx,obj,g,instance)
     local plan=assert(G.Compile(g,idx.project))
     for _,p in ipairs(plan.list) do
@@ -231,15 +249,7 @@ function A.Check(idx,obj,g,instance)
                 local c=resolve(idx,obj,p)
                 if instance then instance.dependencies[c.id]=assert(R.Generation(c.id),"Unavailable "..c.id) end
                 for _,k in ipairs(p.d.writes or {}) do
-                    if p.d.panel then
-                        assert(safePanel(idx,c.id),"SecureAction • связанная ветвь")
-                        assert(k~="Scroll" or c.properties.overflow=="Scroll","View • нужен Scroll")
-                    elseif k=="Items" then
-                        local t=idx.project.templates[c.properties.templateId]
-                        assert(c.properties.variable=="","Items • владелец Scene List "..c.id)
-                        assert(t and p.c.kind=="List<"..t.itemType..">","Items • несовместимый шаблон "..c.id)
-                    else assert(w.Components.GetType(c.type).fields[k].bind,"forbidden field") end
-                    assert(type(c.bindings)~="table" or not c.bindings[k],"Binding "..c.id.."."..k)
+                    checkWrite(idx,p,c,k)
                     if instance then
                         assert(A.Free(c.id,k))
                         instance.claims[c.id]=instance.claims[c.id] or {}

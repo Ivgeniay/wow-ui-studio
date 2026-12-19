@@ -208,10 +208,20 @@ function P.CreateScene(name, marker)
         return id, id
     end)
 end
+-- SavedVariables is a separate plain tree. Detect unsupported in-place writes too.
+local function same(a,b)
+    if a==b then return true end
+    if type(a)~="table" or type(b)~="table" or getmetatable(b) then return false end
+    for k,v in pairs(a) do if not same(v,b[k]) then return false end end
+    for k in pairs(b) do if a[k]==nil then return false end end
+    return true
+end
 function S.ApplyDelete(data,id,expected)
     return guarded(function()
         checkStorage()
         assert(not draft and not showingDraft and revision==expected,"План устарел")
+        assert(same(project,persisted),"SavedVariables изменены")
+        assert(P.Validate(data))
         local idx,old=M.index(data),M.index(project)
         local before=R.IsSceneLoaded(id) and old.order[id] or nil
         local after=before and idx.order[id] or nil

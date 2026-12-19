@@ -86,3 +86,48 @@ end
 local warm=cycle()
 for i=1,10 do assert(cycle()==warm) end
 print("Delete OK, frames warm/10",warm,#mock.frames())
+local studio=WoWUIStudio
+S=studio.State
+studio.Editor.open=true
+local demo=assert(P.CreateScene("Use"))
+local item=object(demo,"Nested")
+local target=add(item,"Text")
+local row=assert(S.Edit("add",nil,nil,"Link"))
+local field=assert(S.Edit("add",row,nil,"Object","ObjectRef",item))
+local main="scene-main"
+local nested=assert(S.Edit("add",main,nil,"Link",row))
+local direct=assert(S.Edit("add",main,nil,"Target","ComponentRef",target))
+local internal=assert(S.Edit("add",demo,nil,"Self","ComponentRef",target))
+p=plan(demo)
+assert(#p.conflicts==3 and not P.RemoveScene(demo))
+for i=1,3 do p=assert(P.ResolveDelete(p,1,"self")) end
+assert(P.CommitDelete(p))
+data=P.Get()
+assert(data.scenes[1].variables[nested].default[field]=="self")
+assert(data.scenes[1].variables[direct].default=="self")
+assert(data.records[row].fields[field].default=="self")
+print("Nested typed references OK")
+local failure=assert(P.CreateScene("Rollback"))
+local owner=object(failure,"Probe")
+local once=true
+assert(studio.Components.Register("FailOnce",{
+    defaults=function() return {} end,validate=function() return true end,
+    create=function() return {OnDestroy=function()
+        if once then once=false error("injected cleanup error") end
+    end} end}))
+add(owner,"FailOnce")
+assert(R.LoadScene(failure))
+rev,saved=P.Revision(),WoWUIStudioDB.project
+p=plan(failure)
+local original=P.Validate
+P.Validate=function() return nil,"injected validation error" end
+assert(not P.CommitDelete(p))
+P.Validate=original
+p=plan(failure)
+saved.name="external"
+assert(not P.CommitDelete(p))
+saved.name=P.Get().name
+assert(not P.RemoveScene(failure) and not once)
+assert(saved==WoWUIStudioDB.project and P.Revision()==rev and R.GetObject(owner).active)
+assert(P.RemoveScene(failure))
+print("Rollback OK")

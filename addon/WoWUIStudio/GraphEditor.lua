@@ -565,10 +565,17 @@ function E.hideSnapshot()
 end
 
 function E.showDependency(r)
-    open(r.owner,next(r.users))
+    local user=next(r.users)
+    open(r.owner,user)
     local v=E.graph
+    if r.decl then
+        v.menu,v.form="declarations",{parent=r.owner,id=r.decl}
+        redraw()
+        return message(r.label)
+    end
     local n=G.Find(v.g,r.node)
-    v.selection,v.notice=n.id,r.label
+    v.selection=n.id
     v.view={x=20-n.position.x,y=20-n.position.y,zoom=1}
     redraw()
+    message(r.label)
 end

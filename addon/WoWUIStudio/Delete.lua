@@ -33,12 +33,34 @@ local function build(id,choices,system)
             if data.records[key] then ref(owner,key,field) end
         end
     end
+    -- A Record variable stores its own nested copy of the field defaults.
+    local function defaultRefs(owner,decl,t,container,k,slot,label,depth)
+        local value=container[k]
+        if t=="ObjectRef" or t=="ComponentRef" then
+            local choice=choices[slot]
+            if choice then
+                container[k]=choice
+                table.insert(plan.changes,label.." → "..(paths[choice] or choice))
+            end
+            if container[k]~="self" and container[k]~="" then
+                table.insert(refs,{owner=owner,target=container[k],field=label,slot=slot,decl=decl,reference=t})
+            end
+        elseif data.records[t] and type(value)=="table" and depth<7 then
+            for key,f in pairs(data.records[t].fields) do
+                defaultRefs(owner,decl,f.type,value,key,slot.."."..key,label.."."..f.name,depth+1)
+            end
+        end
+    end
+    local function declaration(owner,v)
+        defaultRefs(owner,v.id,v.type,v,"default",v.id..".default",v.name..".default",0)
+    end
     local function variables(o)
         for key,v in pairs(o.variables) do
             paths[key]=paths[o.id].." / "..v.name
             vars[key]={scope=o.id,type=v.type}
             if whole==o then gone[key]=true plan.variables=plan.variables+1 end
             typeRef(o.id,v.type,v.name)
+            declaration(o.id,v)
         end
     end
     for _,s in ipairs(data.scenes) do
@@ -74,7 +96,10 @@ local function build(id,choices,system)
     end
     for key,r in pairs(data.records) do
         paths[key]="Record "..r.name
-        for _,f in pairs(r.fields) do typeRef(key,f.type,f.name) end
+        for _,f in pairs(r.fields) do
+            typeRef(key,f.type,f.name)
+            declaration(key,f)
+        end
     end
     for key,g in pairs(data.graphs) do
         paths[key]="Граф "..g.name
@@ -85,17 +110,17 @@ local function build(id,choices,system)
         end
         for _,n in ipairs(g.nodes) do
             local d=w.Graph.defs[n.type]
-            typeRef(key,n.config.kind,n.type..".kind")
+            if d and d.fields.kind then typeRef(key,n.config.kind,n.type..".kind") end
             for field,value in pairs(n.config) do
                 local f=d and d.fields[field]
-                if field=="var" or f and (f.type=="ComponentRef" or f.type=="ObjectRef") then
+                if field=="var" and d and d.fields.var or f and (f.type=="ComponentRef" or f.type=="ObjectRef") then
                     local choice=choices[n.id.."."..field]
                     if choice then
                         n.config[field]=choice
                         g.generation=g.generation+1
                         table.insert(plan.changes,g.name.." / "..n.type.."."..field.." → "..paths[choice])
                     end
-                    ref(key,n.config[field],field,n,f and f.component)
+                    ref(key,n.config[field],field,n,f and (f.component or f.type))
                 end
             end
         end
@@ -120,32 +145,45 @@ local function build(id,choices,system)
         end
     end
     table.sort(refs,function(a,b)
-        return (a.node and a.node.id or a.owner).."."..a.field < (b.node and b.node.id or b.owner).."."..b.field
+        return (a.slot or (a.node and a.node.id or a.owner).."."..a.field) < (b.slot or (b.node and b.node.id or b.owner).."."..b.field)
     end)
     for _,r in ipairs(refs) do
         if not gone[r.owner] and gone[r.target] then
             local n=r.node
             local item={owner=r.owner,title=paths[r.owner],field=r.field,node=n and n.id,
                 label=(n and n.type.."." or "")..r.field.." → "..paths[r.target],
-                target=r.target,options={},users={}}
+                target=r.target,options={},users={},decl=r.decl,slot=r.slot}
             local function option(key)
                 if gone[key] then return end
-                for _,c in ipairs(users[r.owner] or {}) do
-                    local scope=vars[key] and vars[key].scope or idx.owner[(idx.owner[key] or {}).id]
-                    if scope~=r.owner and scope~=idx.owner[idx.owner[c].id] and scope~=idx.owner[idx.owner[c].id].id then return end
+                if n then
+                    for _,c in ipairs(users[r.owner] or {}) do
+                        local sceneId=idx.owner[idx.owner[c].id].id
+                        if vars[key] then
+                            if vars[key].scope~=r.owner and vars[key].scope~=sceneId then return end
+                        elseif idx.objects[key] then
+                            if idx.owner[key].id~=sceneId then return end
+                        elseif idx.owner[idx.owner[key].id].id~=sceneId then return end
+                    end
+                    if r.field=="target" and not w.GraphRuntime.CanTarget(idx,n,key) then return end
                 end
                 item.options[key]=paths[key]
             end
-            if n then
+            if r.decl then
+                item.options.self="self • явно выбрать значение по умолчанию"
+                local candidates=r.reference=="ObjectRef" and idx.objects or idx.components
+                for k in pairs(candidates) do option(k) end
+            elseif n then
                 for _,c in ipairs(users[r.owner] or {}) do item.users[c]=paths[c] end
-                item.include=whole and not next(item.users)
+                item.include=not next(item.users)
                 if vars[r.target] then
                     for k,v in pairs(vars) do
                         if v.type==vars[r.target].type and (idx.scenes[v.scope] or v.scope==r.owner) then option(k) end
                     end
+                elseif r.kind=="ObjectRef" then
+                    for k in pairs(idx.objects) do option(k) end
                 elseif r.kind then
                     for k,c in pairs(idx.components) do
-                        if c.type==r.kind then option(k) end
+                        if c.type==r.kind or r.kind=="ComponentRef" then option(k) end
                     end
                 end
             end
@@ -158,6 +196,9 @@ local function build(id,choices,system)
         for i=#scene.objects,1,-1 do if gone[scene.objects[i].id] then table.remove(scene.objects,i) end end
     end
     if #plan.conflicts==0 then assert(P.Validate(data)) end
+    table.sort(plan.kept)
+    table.sort(plan.removed)
+    table.sort(plan.changes)
     plans[plan]={data=data,scene=scene.id,id=id,revision=plan.revision,choices=choices,
         blocked=plan.conflicts[1],system=system,edit=w.Editor and w.Editor.open}
     return plan
@@ -184,7 +225,7 @@ function P.ResolveDelete(plan,index,action)
             for key in pairs(r.users) do choices[key]="detach" end
         else
             assert(r.options[action],"Недопустимая замена")
-            choices[r.node.."."..r.field]=action
+            choices[r.slot or r.node.."."..r.field]=action
         end
         local result=build(p.id,choices)
         plans[plan]=nil
