@@ -1,8 +1,8 @@
-# Встроенные компоненты 0.8.0
+# Встроенные компоненты 0.9.1
 
 В одном объекте допустим один экземпляр каждого типа. Первый компонент всегда включённый Transform. Все прочие можно отдельно выключить. Независимые компоненты можно добавлять в любом порядке. KeyBinding требует предшествующий SecureAction. Сначала удаляйте привязку, затем действие. Состояние объекта и родителей учитывается по [контракту ядра](runtime-core.md).
 
-[Привязки](game-data-binding.md) доступны для Text, Texture и ProgressBar. fields[key].bind отмечает доступные свойства.
+[Привязки](game-data-binding.md) доступны для Text, Texture, Shape и ProgressBar. fields[key].bind отмечает доступные свойства.
 
 ## Схема
 
@@ -14,6 +14,8 @@ Components.List() возвращает ключи, Components.GetType(key).field
 | CollectionView | Размещение как у Layout, Scroll, Index, templateId и variable пусты | [Виртуальные строки](templates.md) |
 | Transform | anchoredPosition 0, sizeDelta 64, scale 1, pivot и anchorMin/Max 0.5 по каждой оси | [Плоские поля X/Y, границы и адаптер](layout-system.md). Визуальные компоненты и поверхность ввода следуют одному носителю |
 | Texture | sourceType=path, spell или asset с [assetId](texture-catalog.md), path=Interface\\Icons\\INV_Misc_QuestionMark, spellId=1, color RGBA, layer=ARTWORK или BACKGROUND, BORDER, OVERLAY | Заполняет носитель. Путь от каталога с разделителем, без URL, управляющих символов и двух точек. Для spell третье значение GetSpellInfo или знак вопроса |
+| Shape | mode=Rounded Rectangle, radius и TL/TR/BL/BR=6, separate=false, quality=Normal, fillColor={0.08,0.32,0.5,1}, stroke=0, strokeColor белый, layer=BACKGROUND | [Фигура](shapes-and-masks.md), привязки и граф для fillColor |
+| Mask | mode=Circle, method=Auto, quality и радиусы как у Shape | Требует Texture перед Mask. Для явного удаления обеих используйте Project.RemoveComponent(textureId,true) |
 | Text | text="" (строка), font=GameFontNormal или GameFontHighlight, GameFontNormalLarge, color RGBA, horizontal=CENTER или LEFT, RIGHT, vertical=MIDDLE или TOP, BOTTOM | FontString с резервным GameFontNormal. Размер и перенос определяет клиент. UTF-8 передаётся целиком |
 | Behavior | graphId, по умолчанию пустая строка | [Исполнение графа в Play](nodegraph-runtime.md) |
 | Button | left=true, right=true (boolean) | Фильтры обычной подписки. На защищённое действие не влияют |
@@ -24,7 +26,7 @@ Components.List() возвращает ключи, Components.GetType(key).field
 
 ### Слои и ресурсы
 
-На OnInit графика получает слот соответствующего типа на Frame объекта. Texture рисуется в самом Frame, уровни относительно него для ProgressBar, Cooldown, Text и ввода равны 1, 2, 3 и 4. Графические дочерние Frame не принимают мышь. OnEnable показывает графику, OnDisable скрывает её. OnDestroy очищает содержимое и снимает внешние привязки. Внутренние регионы навсегда закреплены за своим носителем. На каждом носителе хранится максимум один слот каждого вида, поэтому после изменения состава объектов возможен прогрев дополнительных слотов.
+На OnInit графика получает слот соответствующего типа на Frame объекта. Texture рисуется в самом Frame, уровни относительно него для ProgressBar, Cooldown, Text и ввода равны 1, 2, 3 и 4. Графические дочерние Frame не принимают мышь. OnEnable показывает графику, OnDisable скрывает её. OnDestroy очищает содержимое и снимает внешние привязки. Внутренние регионы навсегда закреплены за своим носителем. Для Shape, Mask и портрета выделяются отдельные пулы регионов. Для остальных типов на каждом носителе хранится максимум один слот каждого вида, поэтому после изменения состава объектов возможен прогрев дополнительных слотов.
 
 Cooldown запрашивает GetSpellCooldown по имени из GetSpellInfo при включении, SPELL_UPDATE_COOLDOWN и SPELLS_CHANGED. Учитываются enable, start, duration и GetTime. Неизвестный, истёкший и нулевой таймер сбрасываются. Время рисуется клиентом, OnUpdate отсутствует. При выключении события и таймер снимаются.
 
