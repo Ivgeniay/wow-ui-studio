@@ -18,9 +18,16 @@ local function width(text,i)
     return n
 end
 local function pages(value)
-    if type(value)=="table" then value=table.concat(value," • ") end
+    if type(value)=="table" then
+        local items={}
+        for _,line in ipairs(value) do
+            if line:find("[^%s%c|{}]") then items[#items+1]=line end
+        end
+        value=table.concat(items," • ")
+    end
     -- No escape sequences, link markup, raid icons or line breaks.
     value=value:gsub("[%z\1-\31\127|{}]"," "):gsub(" +"," "):match("^%s*(.-)%s*$")
+    assert(#value<=240*16,"Больше 16 сообщений • сократите выборку")
     local list,start,i={},1,1
     while i<=#value do
         local n=width(value,i)

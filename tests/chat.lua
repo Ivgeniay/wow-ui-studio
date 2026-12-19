@@ -49,8 +49,20 @@ roster("A")
 click(1)
 local first=window().body.Text
 assert(first:find("/run",1,true) and not first:find("|",1,true) and #first<=240)
+local b=window().actions[3]
+local stale=b.scripts.OnMouseUp
+w.Dialogs.Event("PLAYER_REGEN_DISABLED")
+w.Dialogs.Event("PLAYER_REGEN_ENABLED")
+stale(b,"LeftButton")
+assert(#sent==0)
 roster("B")
 assert(#sent==0 and not window().actions[3].shown)
+click(1)
+local backup=UnitGUID
+function UnitGUID() return nil end
+send()
+assert(#sent==0)
+UnitGUID=backup
 click(1)
 local again=send()
 assert(#sent==1 and sent[1][2]=="PARTY")
@@ -88,4 +100,20 @@ assert(window().body.Text:find("Нет данных") and #sent==3)
 assert(G.Configure(g,text,{value="\255"}))
 click(1)
 assert(window().body.Text:find("UTF") and #sent==3 and w.Chat.attempts==3)
+assert(G.Configure(g,text,{value="Preview"}))
+assert(G.Configure(g,out,{channel="RAID"}))
+local function cycle()
+    click(1)
+    local f=window()
+    local old=b.scripts.OnMouseUp
+    assert(f.events.RAID_ROSTER_UPDATE)
+    press(1)
+    old(b,"LeftButton")
+    assert(not next(f.events) and not b.scripts.OnMouseUp and not b.scripts.OnClick)
+    assert(#sent==3 and w.Dialogs.Stats()==0)
+    return #mock.frames()
+end
+local warm=cycle()
+for j=1,10 do assert(cycle()==warm) end
+print("Chat warm/10",warm)
 print("Mock chat PARTY 2 RAID 1 (error) LOCAL 0")

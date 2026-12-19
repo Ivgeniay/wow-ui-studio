@@ -87,6 +87,11 @@ local function preview(q,action)
     action(2,nil)
     action(3,nil)
     if not text then return end
+    -- A clipped page must never be sendable, even with custom client fonts.
+    if window.body.IsTruncated and window.body:IsTruncated() then
+        window.title:SetText("Текст не помещается • сократите сообщение")
+        return
+    end
     if localOnly or status then
         if page<#q.pages then action(2,"Далее",function() q.page=page+1 refresh() end) end
         return
@@ -101,6 +106,10 @@ local function preview(q,action)
             if not InCombatLockdown() then refresh() end
         end
     end)
+    if type(MouseIsOver)~="function" then
+        window.title:SetText(q.channel.." • недоступна проверка мыши")
+        return
+    end
     local send=window.actions[3]
     send.text:SetText("Отправить")
     send:Show()
@@ -139,9 +148,11 @@ render=function()
         local b=window.actions[i]
         if not label then b:Hide() return end
         b.text:SetText(label)
-        b:SetScript("OnClick",function(_,mouse)
-            if shown==q and b:IsVisible() and mouse=="LeftButton" and not InCombatLockdown() then callback() end
-        end)
+        local function answer(_,mouse)
+            if shown==q and b:GetScript("OnClick")==answer and b:IsVisible()
+                and mouse=="LeftButton" and not InCombatLockdown() then callback() end
+        end
+        b:SetScript("OnClick",answer)
         b:Show()
     end
     action(1,"Закрыть",function() finish(q,"cancelled") end)
@@ -175,7 +186,8 @@ function D.Stats()
 end
 function D.Report()
     local n,open=D.Stats()
-    return ("pending=%d open=%d overflow=%d cancelled=%d"):format(n,open,D.overflow,D.cancelled)
+    return ("pending=%d open=%d overflow=%d cancelled=%d attempts=%d"):format(
+        n,open,D.overflow,D.cancelled,w.Chat.attempts)
 end
 local function request(q)
     for i,old in ipairs(queue) do
