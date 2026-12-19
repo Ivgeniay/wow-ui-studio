@@ -487,11 +487,11 @@ function P.GraphLab(id,manifest)
         return id
     end)
 end
-function P.ViewLab(id,manifest)
+function P.ViewLab(id,manifest,report)
     if not manifest then return P.RemoveScene(id) end
     return edit(function(_,idx)
         assert(studio.Editor.open,"Нужен Edit")
-        assert(idx.scenes[id]).viewLab=M.copy(manifest)
+        assert(idx.scenes[id])[report and "reportLab" or "viewLab"]=M.copy(manifest)
         return id
     end)
 end

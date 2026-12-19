@@ -16,7 +16,7 @@ local function build(id,choices,system)
     local plan={id=id,revision=P.Revision(),objects=0,variables=0,conflicts={},kept={},removed={},changes={}}
     local gone,owned,paths,users,refs,vars={},{},{},{},{},{}
     gone[id]=true
-    local lab=whole and (whole.viewLab or whole.graphLab)
+    local lab=whole and (whole.viewLab or whole.graphLab or whole.reportLab)
     if lab then
         for key in pairs(lab.graphs) do if data.graphs[key] then owned[key]=true end end
         for key in pairs(lab.templates) do if data.templates[key] then owned[key]=true end end

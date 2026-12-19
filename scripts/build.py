@@ -3,7 +3,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 root = Path(__file__).resolve().parents[1]
 addon = root / "addon" / "WoWUIStudio"
-files = ["WoWUIStudio.toc", "Core.lua", "Model.lua", "Layout.lua", "SpellBook.lua", "GameData.lua", "Bindings.lua", "Assets.lua", "Runtime.lua", "Transform.lua", "Builtins.lua", "Visuals.lua", "Input.lua", "Storage.lua", "Delete.lua", "Graph.lua", "Nodes.lua", "State.lua", "Collections.lua", "Templates.lua", "Views.lua", "GameEvents.lua", "GraphRuntime.lua", "Dialogs.lua", "Chat.lua", "GraphDemo.lua", "ViewDemo.lua", "Demo.lua", "Editor.lua", "Workspace.lua", "Insertion.lua", "Hierarchy.lua", "Inspector.lua", "Picker.lua", "Canvas.lua", "StateEditor.lua", "GraphEditor.lua", "TemplateEditor.lua", "Commands.lua", "HunterButton.lua"]
+files = ["WoWUIStudio.toc", "Core.lua", "Model.lua", "Layout.lua", "SpellBook.lua", "GameData.lua", "Bindings.lua", "Assets.lua", "Runtime.lua", "Transform.lua", "Builtins.lua", "Visuals.lua", "Input.lua", "Storage.lua", "Delete.lua", "Graph.lua", "Nodes.lua", "State.lua", "Collections.lua", "Templates.lua", "Views.lua", "GameEvents.lua", "GraphRuntime.lua", "Dialogs.lua", "Chat.lua", "GraphDemo.lua", "ViewDemo.lua", "ReportDemo.lua", "Demo.lua", "Editor.lua", "Workspace.lua", "Insertion.lua", "Hierarchy.lua", "Inspector.lua", "Picker.lua", "Canvas.lua", "StateEditor.lua", "GraphEditor.lua", "TemplateEditor.lua", "Commands.lua", "HunterButton.lua"]
 toc = (addon / files[0]).read_text(encoding="utf-8").splitlines()
 for line in ["## Interface: 30300", "## Version: 0.9.0", "## SavedVariables: WoWUIStudioDB"]:
     if line not in toc:

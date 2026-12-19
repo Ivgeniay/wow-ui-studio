@@ -757,6 +757,12 @@ for _,command in ipairs({false,true}) do
     info("Да, удалить")
     assert(not E.idx.scenes[lab] and E.close())
 end
+assert(E.toggle() and WoWUIStudio.Command("reportdemo create"))
+local report=E.id
+assert(WoWUIStudio.Command("reportdemo remove"))
+assert(E.confirm.id==report)
+info("Да, удалить")
+assert(not E.idx.scenes[report] and E.close())
 local one=assert(P.CreateObject("scene-main","A"))
 local two=assert(P.CreateObject("scene-main","B"))
 local three=assert(P.CreateObject("scene-main","C"))

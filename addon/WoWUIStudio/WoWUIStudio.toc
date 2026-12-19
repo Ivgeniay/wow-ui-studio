@@ -29,6 +29,7 @@ Dialogs.lua
 Chat.lua
 GraphDemo.lua
 ViewDemo.lua
+ReportDemo.lua
 Demo.lua
 Editor.lua
 Workspace.lua
