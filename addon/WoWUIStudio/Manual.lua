@@ -10,7 +10,7 @@ end
 local function link(id) return {link=id} end
 local function diagram(v) return {diagram=v} end
 article("Начало работы","home","Своя панель здоровья",
-    "Версия 0.11.1a • Вне боя введите /wuis edit. Нажмите + Сцена, задайте имя и загрузите сцену. Нажмите + Объект. В Transform задайте размер 240 x 30 и примените.",
+    "Версия 0.11.1b • Вне боя введите /wuis edit. Нажмите + Сцена, задайте имя и загрузите сцену. Нажмите + Объект. В Transform задайте размер 240 x 30 и примените.",
     "Добавьте ProgressBar. Укажите min 0, max 100. У value нажмите + Связь, выберите Unit.Health.Percent, unit player и прямое преобразование. Нажмите «Применить связь».",
     "Создайте дочерний объект с Text. Свяжите text с тем же источником, выберите NumberText, precision 0 и suffix %. Подтвердите. В Play при половине здоровья ожидайте половину полосы и 50%.",
     "Настройки сохраняются при подтверждении. Выполните /reload, откройте Edit и найдите сцену по имени. Если окна сместились, /wuis resetui восстановит компоновку и отменит черновики.",link("color"))
@@ -97,6 +97,16 @@ function H.matches(p,q)
     end
     return E.lower(p.title.." "..p.section.." "..(p.index or "").." "..p.blocks[1]):find(E.lower(q),1,true)
 end
+local meanings={
+    ["Variable.Changed"]={
+        exec="запускает обработчик изменения", count="число элементов коллекции, для числа всегда 0",
+        previous="значение до записи", value="значение после записи",
+        version="номер изменения, начинается с 0 и растёт при каждой фактической записи нового значения",
+        varId="ID изменённой переменной", scope="область хранения Instance или Scene",
+        present="true при уведомлении о записи"},
+    Click={exec="запускает обработчик клика",mouse="имя кнопки мыши, например LeftButton",
+        object="ссылка на объект, по которому кликнули"}
+}
 local function card(p,entry)
     local key=p.id
     local v=entry.sample or H.Example(key)
@@ -113,17 +123,28 @@ local function card(p,entry)
         local setting=f.choices and " • "..table.concat(f.choices,", ") or ""
         if f.component then setting=" • "..f.component.." в той же сцене" end
         local default=description(defaults[k])
+        if k=="var" and d.variable then actual=d.variable.name.." ("..d.scope..", "..S.Label(v.data,d.variable.type)..")" end
         add(k.." • "..f.type.." • "..(default=="" and "пусто" or default)..setting.." • пример "..description(actual))
     end
     local first=v
     if key=="Click" then first=H.Fragment(v,1,1,{{5,5}}) end
     add(diagram(first))
+    if key=="Variable.Changed" then
+        local wire=v.g.edges[2]
+        if not entry.sample then
+            add("Запишите 2 в числовую переменную Счётчик с начальным значением 0 через Variable.Set. При первой смене Variable.Changed передаст previous = 0, value = 2, version = 1 и count = 0. Жёлтый exec запускает Log.Number, голубой value передаёт в журнал число 2.")
+        else
+            add("При изменении «"..d.variable.name.."» выход exec запускает журнал. Вход value журнала получает "..wire.out..".")
+        end
+        add("У коллекций выходов previous и value нет. Для коллекций читайте значение через Get.")
+    end
     for _,dir in ipairs({"<",">"}) do
         local fields=dir=="<" and d.inputs or d.outputs
         for _,k in ipairs(S.Keys(fields)) do
             local kind=fields[k]
             local requirement=dir==">" and "Выход" or d.literal and d.literal[k] and "Вход с default" or "Обязательный вход"
-            add({port=v.main..dir..k,label=requirement.." • "..k.." • "..S.Label(v.data,kind),target=first})
+            add({port=v.main..dir..k,label=requirement.." • "..k.." • "..S.Label(v.data,kind)
+                ..(meanings[key] and meanings[key][k] and " — "..meanings[key][k] or ""),target=first})
         end
     end
     if key=="Click" then

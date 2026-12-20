@@ -157,7 +157,7 @@ do
         local z=v.view.zoom
         click(help.body,"+")
         assert(v.view.zoom>z)
-        click(help.body,"Обзор")
+        click(help.body,"Вписать")
         assert(v.view.zoom==z)
         help.body.scroll:SetVerticalScroll(70)
         help.Open("damage")

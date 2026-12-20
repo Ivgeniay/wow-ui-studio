@@ -37,7 +37,7 @@ local function config(v,key)
     local d=G.defs[key]
     if d.fields.var then
         local t=d.category=="Map" and stats or d.category=="List" and rows or "Number"
-        return v.var("Данные",t)
+        return v.var(key=="Variable.Changed" and "Счётчик" or "Данные",t)
     elseif d.fields.kind then
         if d.category=="Record" then return {kind="SampleRow",field=d.fields.field and "Damage" or nil} end
         return {kind=d.category=="Map" and stats or d.fields.field and rows or "List<Number>",
@@ -67,9 +67,9 @@ function H.Example(key,values,source,context)
         y=y+78
     end
     if d.subscribe then
-        local out
+        local out=key=="Variable.Changed" and d.outputs.value=="Number" and "value" or nil
         for _,k in ipairs(S.Keys(d.outputs)) do
-            if G.defs["Log."..d.outputs[k]] then out=k break end
+            if not out and G.defs["Log."..d.outputs[k]] then out=k break end
         end
         local log=add("Log."..(out and d.outputs[out] or "String"),nil,502,8)
         link(id,"exec",log,"enter")
@@ -88,6 +88,7 @@ function H.Click()
     local v=document()
     local add,link=v.add,v.link
     local click=add("Click",nil,4,8)
+    v.main=click
     local test=add("Equal.String",nil,246,105)
     local branch=add("Branch",nil,494,8)
     local set=add("Variable.Set",v.var("Источник","ObjectRef"),494,207)
@@ -120,7 +121,7 @@ end
 -- Project two views of the same compiled declaration, retaining the shared writer ID.
 function H.Fragment(full,first,last,positions)
     local v=document()
-    v.data,v.defs=full.data,full.defs
+    v.data,v.defs,v.main=full.data,full.defs,full.main or full.g.nodes[first].id
     local ids={}
     for i=first,last do
         local original=full.g.nodes[i]

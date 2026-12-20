@@ -5,7 +5,7 @@ function UIParent:GetWidth() return 1000 end
 function UIParent:GetHeight() return 800 end
 DEFAULT_CHAT_FRAME = {AddMessage = function(_, msg) table.insert(chat, msg) end}
 function GetBuildInfo() return "3.3.5", "12340" end
-function GetAddOnMetadata() return "0.11.1a" end
+function GetAddOnMetadata() return "0.11.1b" end
 function InCombatLockdown() return combat end
 function CreateFrame(kind, name, parent, template)
     local f = {}
@@ -63,6 +63,6 @@ assert(chat[#chat]:find("unsupported project schema"))
 WoWUIStudioDB = nil
 login()
 SlashCmdList.WOWUISTUDIO("core")
-assert(chat[#chat]:find("0.11.1a",1,true) and chat[#chat]:find("готов") and chat[#chat]:find("1/1"))
+assert(chat[#chat]:find("0.11.1b",1,true) and chat[#chat]:find("готов") and chat[#chat]:find("1/1"))
 assert(chat[#chat]:find("схема 7"))
 print("Runtime mocks OK")

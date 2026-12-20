@@ -4,6 +4,102 @@ local button,keys=E.button,S.Keys
 local colors={Invalid={1,.12,.08},Exec={1,.79,.34},Number={.35,.8,1},String={1,.48,.76},Boolean={.56,.95,.45},
     Color={.8,.58,1},SpellID={1,.54,.24},AssetID={.35,.95,.84},ObjectRef={.7,.76,.95}}
 
+local function titleFor(v,n,d)
+    local title=n.type
+    if d and d.category=="Constants" then
+        title=title.." • "..w.Bindings.Describe(n.config.value)
+        if n.type=="SpellID" and GetSpellInfo then title=title.." "..(GetSpellInfo(n.config.value) or "") end
+    end
+    if d and d.variable then title=title.." • "..d.variable.name
+    elseif d and d.fields.field and d.resolve and d.version==n.version then
+        local _,t=S.Parts(n.config.kind)
+        title=title.." • "..S.Record(v.data or E.data,t).fields[n.config.field].name
+    end
+    return title
+end
+
+-- Read-only cards share the editor's two columns. Expand the header and
+-- individual port rows before computing pin centres, wires and the camera.
+function E.measureExample(v)
+    local H=w.Help
+    local boxes,ordered={},{}
+    v.boxes=boxes
+    for _,n in ipairs(v.g.nodes) do
+        local d=v.defs[n.id]
+        local title=H.wrap(titleFor(v,n,d),n.type=="Color" and 166 or 188)
+        local box={x=n.position.x,y=n.position.y,title=title,h=title.total+6,rows={}}
+        boxes[n.id]=box
+        ordered[#ordered+1]=box
+        for _,fields in ipairs({d.inputs,d.outputs}) do
+            for i,k in ipairs(keys(fields)) do
+                local row=box.rows[i] or {h=24}
+                local lines=H.wrap(k,91)
+                row[k]=lines
+                row.h=math.max(row.h,lines.total+5)
+                box.rows[i]=row
+            end
+        end
+        for _,row in ipairs(box.rows) do row.y=box.h+2 box.h=box.h+row.h end
+        box.h=box.h+5
+    end
+    table.sort(ordered,function(a,b) return a.y<b.y end)
+    local l,t,r,b
+    local function include(x,y)
+        l,t=math.min(l or x,x),math.min(t or y,y)
+        r,b=math.max(r or x,x),math.max(b or y,y)
+    end
+    for i,a in ipairs(ordered) do
+        for j=1,i-1 do
+            local prev=ordered[j]
+            if math.abs(prev.x-a.x)<200 then a.y=math.max(a.y,prev.y+prev.h+10) end
+        end
+        include(a.x,a.y) include(a.x+200,a.y+a.h)
+    end
+    for _,group in ipairs(v.g.groups or {}) do
+        for _,id in ipairs(group.members) do
+            local a=boxes[id]
+            include(a.x-10,a.y-40) include(a.x+210,a.y+a.h+10)
+        end
+    end
+    -- Reverse links take an outside elbow. Reserve its fixed pixel
+    -- clearance at the smallest supported zoom.
+    for _,edge in ipairs(v.g.edges) do
+        local a,c=boxes[edge.from],boxes[edge.to]
+        if c.x-a.x<=230 then
+            local function pinY(box,fields,key)
+                for i,k in ipairs(keys(fields)) do
+                    if k==key then
+                        local row=box.rows[i]
+                        return box.y+row.y+row.h/2-1
+                    end
+                end
+            end
+            local y=pinY(a,v.defs[edge.from].outputs,edge.out)
+            local s=pinY(c,v.defs[edge.to].inputs,edge.input)
+            include(a.x+217,y) include(c.x-17,s)
+            if math.abs(y-s)<70 then include(a.x,math.max(y,s)+94) end
+        end
+    end
+    v.left,v.top,v.wide,v.tall=l,t,r-l,b-t
+end
+
+-- Put the visible bands and labels directly on the same Frame as the
+-- known-visible card background. Transparent buttons only handle input.
+local function caption(f,button,lines,x,y,color,fill)
+    local band=button.strip or f:CreateTexture(nil,"ARTWORK")
+    button.strip=band
+    band:ClearAllPoints()
+    band:SetPoint("TOPLEFT",f,"TOPLEFT",x,-y)
+    band:SetWidth(button:GetWidth()) band:SetHeight(button:GetHeight())
+    band:SetTexture(unpack(fill)) band:Show()
+    button.text:Hide() button.bg:Hide()
+    button:SetFrameStrata("FULLSCREEN_DIALOG")
+    button:SetFrameLevel(f:GetFrameLevel()+1)
+    button.firstLine=(f.usedLines or 0)+1
+    w.Help.drawLines(f,lines,x+4,y+2,color)
+    button.label=f.lines[button.firstLine]
+end
+
 function E.graphRenderer(canvas,clip,nodes,segments,down,up)
     local frames={}
     local alpha=1
@@ -49,7 +145,7 @@ function E.graphRenderer(canvas,clip,nodes,segments,down,up)
         if v.readOnly then
             f:SetScript("OnMouseDown",nil)
             f:SetScript("OnMouseUp",nil)
-            f:SetScript("OnClick",function() v.follow(n.type) end)
+            f:SetScript("OnClick",port and function() v.highlight(port) end or function() v.follow(n.type) end)
             if port then
                 f:SetScript("OnEnter",function() v.highlight(port) end)
                 f:SetScript("OnLeave",function() v.highlight() end)
@@ -67,7 +163,7 @@ function E.graphRenderer(canvas,clip,nodes,segments,down,up)
         if not f then
             f=CreateFrame("Frame",nil,canvas)
             f.pools={}
-            f:SetFrameLevel(canvas:GetFrameLevel()+4)
+            if not v.readOnly then f:SetFrameLevel(canvas:GetFrameLevel()+4) end
             f:SetWidth(200)
             nodes[index]=f
         end
@@ -77,25 +173,27 @@ function E.graphRenderer(canvas,clip,nodes,segments,down,up)
         f:SetPoint("TOPLEFT",canvas,"TOPLEFT",x/z,-y/z)
         if v.drag and f.record==n and f:IsShown() then return end
         E.resetPanel(f)
+        local box=v.boxes and v.boxes[n.id]
+        if box then
+            f:SetFrameStrata("FULLSCREEN_DIALOG")
+            f:SetFrameLevel(canvas:GetFrameLevel()+(v.g.groups and 2 or 1))
+            w.Help.clearLines(f)
+            for _,b in ipairs(f.pools.Button or {}) do if b.strip then b.strip:Hide() end end
+        end
         f.record=n
-        f:SetHeight(31+math.max(#inputs,#outputs)*24)
+        f:SetHeight(box and box.h or 31+math.max(#inputs,#outputs)*24)
         E.tint(f,.07,.11,.17)
         f:Show()
         f.y=0
         local d=v.readOnly and v.defs[n.id] or E.signature(v.g,n)
-        local title=n.type
+        local title=titleFor(v,n,d)
         local group=v.members[n.id]
         if f.SetAlpha then f:SetAlpha(group and not group.enabled and .48 or 1) end
-        if d and d.category=="Constants" then
-            title=title.." • "..w.Bindings.Describe(n.config.value)
-            if n.type=="SpellID" and GetSpellInfo then title=title.." "..(GetSpellInfo(n.config.value) or "") end
-        end
-        if d and d.variable then title=title.." • "..d.variable.name
-        elseif d and d.fields.field and d.resolve and d.version==n.version then
-            local _,t=S.Parts(n.config.kind)
-            title=title.." • "..S.Record(v.data or E.data,t).fields[n.config.field].name
-        end
         local h=button(f,0,200,title,nil,v.selected and v.selected[n.id] or n.id==v.selection)
+        if box then
+            h:SetHeight(box.title.total+6)
+            caption(f,h,box.title,0,0,{1,.94,.78},n.id==v.main and {.16,.39,.61} or E.style.command)
+        end
         if not v.readOnly then E.tint(h,unpack(v.selected[n.id] and E.style.selected or E.style.header)) end
         if h.swatch then h.swatch:Hide() end
         if n.type=="Color" then
@@ -108,7 +206,8 @@ function E.graphRenderer(canvas,clip,nodes,segments,down,up)
         if v.error and v.error:find(n.id.." ",1,true) then E.tint(h,.58,.13,.12) end
         widget(h,n,nil,v)
         for _,port in ipairs(v.ports[n.id]) do
-            f.y=port.row*24+3
+            local row=box and box.rows[port.row]
+            f.y=row and row.y or port.row*24+3
             local out=port.output
             local b=button(f,out and 101 or 0,99,(port.kind=="Exec" and "> " or "• ")..port.key)
             b:SetHeight(22)
@@ -117,6 +216,10 @@ function E.graphRenderer(canvas,clip,nodes,segments,down,up)
             E.tint(b,rgb[1]*.32,rgb[2]*.32,rgb[3]*.32)
             b.normal={rgb[1]*.32,rgb[2]*.32,rgb[3]*.32}
             b.text:SetTextColor(unpack(rgb))
+            if row then
+                b:SetHeight(row.h-2)
+                caption(f,b,row[port.key],out and 101 or 0,row.y,rgb,b.normal)
+            end
             port.button=b
             widget(b,n,port,v)
         end
@@ -162,6 +265,8 @@ function E.graphRenderer(canvas,clip,nodes,segments,down,up)
         for _,n in ipairs(v.g.nodes) do
             local d=v.readOnly and v.defs[n.id] or E.signature(v.g,n) or {inputs={},outputs={}}
             local x,y=n.position.x*z+view.x,n.position.y*z+view.y
+            local box=v.boxes and v.boxes[n.id]
+            if box then x,y=box.x*z+view.x,box.y*z+view.y end
             local inputs,outputs=keys(d.inputs),keys(d.outputs)
             local list={}
             v.ports[n.id]=list
@@ -170,6 +275,10 @@ function E.graphRenderer(canvas,clip,nodes,segments,down,up)
                 for j,key in ipairs(arr) do
                     local port={id=n.id,key=key,row=j,output=out,x=x+(out and 200*z or 0),y=y+(j*24+14)*z,
                         kind=(out and d.outputs or d.inputs)[key]}
+                    if box then
+                        local row=box.rows[j]
+                        port.y=y+(row.y+row.h/2-1)*z
+                    end
                     list[#list+1]=port
                     v.allPins[#v.allPins+1]=port
                     pins[n.id..(out and ">" or "<")..key]=port
@@ -177,7 +286,7 @@ function E.graphRenderer(canvas,clip,nodes,segments,down,up)
                 end
             end
             if v.drag and v.drag.node==n or
-                x<v.width and y<v.height and x+200*z>0 and y+(31+math.max(#inputs,#outputs)*24)*z>0 then
+                x<v.width and y<v.height and x+200*z>0 and y+(box and box.h or 31+math.max(#inputs,#outputs)*24)*z>0 then
                 shown=shown+1
                 card(v,n,x,y,z,shown,inputs,outputs)
             end

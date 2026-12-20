@@ -1,14 +1,14 @@
 from pathlib import Path
 from zipfile import ZipFile
 
-with ZipFile("artifacts/WoWUIStudio-0.11.1a.zip") as archive:
+with ZipFile("artifacts/WoWUIStudio-0.11.1b.zip") as archive:
     assert archive.testzip() is None
     assert archive.namelist() == [
         "WoWUIStudio/" + f for f in
         ("WoWUIStudio.toc", "Core.lua", "Model.lua", "Layout.lua", "SpellBook.lua", "GameData.lua", "Bindings.lua", "Assets.lua", "Runtime.lua", "Transform.lua", "Builtins.lua", "Visuals.lua", "ShapePlan.lua", "Shapes.lua", "Input.lua", "Storage.lua", "Delete.lua", "Graph.lua", "Nodes.lua", "State.lua", "Collections.lua", "Templates.lua", "Views.lua", "GameEvents.lua", "GraphRuntime.lua", "Dialogs.lua", "Chat.lua", "GraphDemo.lua", "ViewDemo.lua", "ShapeDemo.lua", "ReportDemo.lua", "StatisticsDemo.lua", "Demo.lua", "Editor.lua", "Workspace.lua", "Insertion.lua", "Hierarchy.lua", "Controls.lua", "Inspector.lua", "Picker.lua", "Canvas.lua", "StateEditor.lua", "GraphRender.lua", "GraphTools.lua", "GraphEditor.lua", "TemplateEditor.lua", "Catalog.lua", "HelpExamples.lua", "Almanac.lua", "Manual.lua", "Help.lua", "Commands.lua", "Assets/Disk.tga", "Assets/Ring.tga", "Assets/TextureProbe.tga")
     ]
     toc = archive.read("WoWUIStudio/WoWUIStudio.toc").decode().splitlines()
-    assert "## Version: 0.11.1a" in toc and "## Interface: 30300" in toc
+    assert "## Version: 0.11.1b" in toc and "## Interface: 30300" in toc
     assert [f"WoWUIStudio/{s}" for s in toc if s and not s.startswith("#")] == archive.namelist()[1:-3]
     from runpy import run_path
     assert archive.read(archive.namelist()[-1]) == run_path("scripts/probe.py")["probe"]()
@@ -19,7 +19,7 @@ with ZipFile("artifacts/WoWUIStudio-0.11.1a.zip") as archive:
         assert "WebPolls.lua" not in name
         assert b"WebPolls.lua" not in data and b"117L" not in data
 print("Full ZIP OK")
-with ZipFile("artifacts/WoWUIStudio-0.11.1a.zip") as archive:
+with ZipFile("artifacts/WoWUIStudio-0.11.1b.zip") as archive:
     for name, r in [("Disk", 0), ("Ring", 51)]:
         data = archive.read("WoWUIStudio/Assets/" + name + ".tga")
         assert data == run_path("scripts/alpha.py")["disk"](r)

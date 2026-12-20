@@ -17,9 +17,11 @@ function E.bounds(v,filter)
         if not filter or filter[n.id] then
             local x,y=n.position.x,n.position.y
             local d=v.readOnly and v.defs[n.id] or E.signature(v.g,n)
+            local box=v.boxes and v.boxes[n.id]
+            if box then x,y=box.x,box.y end
             local rows=d and math.max(#w.State.Keys(d.inputs),#w.State.Keys(d.outputs)) or 1
             l,t=math.min(l or x,x),math.min(t or y,y)
-            r,b=math.max(r or x,x+200),math.max(b or y,y+31+24*rows)
+            r,b=math.max(r or x,x+200),math.max(b or y,y+(box and box.h or 31+24*rows))
         end
     end
     return l,t,r,b
