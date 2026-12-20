@@ -37,6 +37,7 @@ function E.simple(box,commit)
             local before=box.initial
             commit()
             if box.initial==before and box:GetText()~=before then
+                box.border:SetTexture(.95,.3,.2,1)
                 E.note(E.status.tip.." • было "..before)
             end
         end
@@ -55,15 +56,27 @@ local function label(f)
     return text
 end
 
+local hovered
+local function leave()
+    if hovered then hovered:SetScript("OnUpdate",nil) hovered=nil end
+    if GameTooltip then GameTooltip:Hide() end
+end
 local function hover(f)
-    if not E.treeDrag and f.tip and GameTooltip then
-        GameTooltip:SetOwner(f,"ANCHOR_CURSOR")
+    leave()
+    if E.treeDrag or not f.tip or not GameTooltip then return end
+    local text=f.text
+    if not f.explain and f.tip==text:GetText() and not (text.IsTruncated and text:IsTruncated()
+        or text.GetStringWidth and text:GetStringWidth()>f:GetWidth()-10) then return end
+    hovered=f
+    local age=0
+    f:SetScript("OnUpdate",function(_,dt)
+        age=age+dt
+        if age<.45 then return end
+        f:SetScript("OnUpdate",nil)
+        GameTooltip:SetOwner(f,f:GetLeft()>UIParent:GetWidth()/2 and "ANCHOR_LEFT" or "ANCHOR_RIGHT")
         GameTooltip:SetText(f.tip,1,1,1,true)
         GameTooltip:Show()
-    end
-end
-local function leave()
-    if GameTooltip then GameTooltip:Hide() end
+    end)
 end
 local function scroll(f,dy)
     f:SetVerticalScroll(math.max(0,math.min(f:GetVerticalScrollRange(),f:GetVerticalScroll()-dy*56)))
@@ -135,6 +148,7 @@ local function slot(panel,kind,x,width,height)
             f:SetScript("OnEnter",hover)
             f:SetScript("OnLeave",leave)
             local glow=f:CreateTexture(nil,"HIGHLIGHT")
+            f.glow=glow
             glow:SetAllPoints(f)
             glow:SetTexture(.45,.83,1,.18)
         end
@@ -158,13 +172,19 @@ end
 
 function E.button(panel,x,width,title,run,selected)
     local f=slot(panel,"Button",x,width,25)
-    f:SetScript("OnMouseDown",raise)
-    f:SetScript("OnMouseUp",nil)
+    f.explain=nil
+    if run then f.glow:Show() else f.glow:Hide() end
+    f:SetScript("OnMouseDown",run and function(b)
+        if b.window then raise(b) end
+        tint(b,.20,.32,.45)
+    end or nil)
+    f:SetScript("OnMouseUp",run and function(b) tint(b,unpack(b.baseColor)) end or nil)
     f:SetScript("OnClick",dispatch)
     if f.icon then f.icon:Hide() end
     f.run,f.tip,f.layoutSelector=run,title,nil
     f.text:SetText(title)
-    f.baseColor=selected and style.selected or run and style.command or style.panel
+    local danger=title:find("^Удалить") or title:find("^Подтвердить") or title=="Разорвать"
+    f.baseColor=run and danger and {.38,.18,.18} or selected and style.selected or run and style.command or style.panel
     tint(f,unpack(f.baseColor))
     f.text:SetTextColor(unpack((selected or run) and style.text or style.muted))
     return f
@@ -172,7 +192,7 @@ end
 function E.box(panel,x,width,value,multi)
     local f=slot(panel,multi and "Multi" or "EditBox",x,width,multi and 84 or 25)
     field(f,false)
-    f.commit,f.previewColor=nil,nil
+    f.commit,f.previewColor,f.fieldKey=nil,nil,nil
     f.editable=true
     f:SetScript("OnMouseDown",raise)
     f:SetMultiLine(multi or false)
@@ -189,6 +209,7 @@ local function reset(panel)
             local f=pool[i]
             if kind~="Button" then f:SetScript("OnTextChanged",nil) f.editable=nil f:ClearFocus() end
             if f.clip then f.clip:Hide() end
+            if hovered==f then leave() end
             f.run=nil
             f:Hide()
         end

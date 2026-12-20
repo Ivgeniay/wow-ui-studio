@@ -78,11 +78,28 @@ function E.details(text)
     box:SetFocus()
     box:HighlightText()
 end
+function E.section(p,title)
+    p.y=p.y+11
+    local f=button(p,9,312,title)
+    E.tint(f,unpack(E.style.header))
+    f.text:SetTextColor(unpack(E.style.text))
+    p.y=p.y+28
+end
+function E.valueButton(p,x,width,label,run)
+    local f=button(p,x,width,label.."  >",run)
+    f.baseColor=E.style.field
+    E.tint(f,unpack(f.baseColor))
+    return f
+end
 local function selectField(p,title,list,value,set)
     local label="—"
     for _,pair in ipairs(list) do if pair[1]==value then label=pair[2] end end
     local b
-    b=button(p,5,316,title.." • "..label.."  >",function() options(b,list,value,set) end,true)
+    local wrap=#title>22 or #label>30
+    button(p,9,wrap and 312 or 116,title)
+    if wrap then p.y=p.y+26 end
+    b=E.valueButton(p,wrap and 9 or 129,wrap and 312 or 192,label,function() options(b,list,value,set) end)
+    b.tip=title.." • "..label.."  >"
     b.layoutSelector=E.renderLayout
     p.y=p.y+28
 end

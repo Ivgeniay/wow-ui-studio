@@ -58,7 +58,7 @@ function E.declarations(panel,form,g,refresh,notice)
     if g then line(panel,"Instance Variables",function() page(g.id) end,parent==g.id) end
     if record then line(panel,record.name.." • поля",function() page(parent) end,true) end
     panel.y=panel.y+8
-    line(panel,selected and "Свойства" or "Создание • черновик")
+    E.section(panel,selected and "Свойства" or "Создание • черновик")
     local name=E.box(panel,5,316,selected and selected.name or form.name or "")
     panel.y=panel.y+28
     if selected then

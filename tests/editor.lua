@@ -82,7 +82,7 @@ local P,R,E=w.Project,w.Runtime,w.Editor
 local function click(panel,title)
     if E.optionsOpen then panel=E.menuPanel end
     for _,b in ipairs(panel.pools.Button) do
-        if b.shown and b.text.Text==title and (b.run or b.scripts.OnMouseDown) then
+        if b.shown and (b.text.Text==title or b.tip==title) and (b.run or b.scripts.OnMouseDown) then
             if b.scripts.OnClick then b.scripts.OnClick(b)
             else b.scripts.OnMouseDown(b,"LeftButton") b.scripts.OnMouseUp(b,"LeftButton") end
             return

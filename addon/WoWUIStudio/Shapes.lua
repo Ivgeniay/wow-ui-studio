@@ -306,6 +306,15 @@ function S.stats()
     if preview and preview.group then used=used+preview.group.used end
     return used,allocated-used,plans
 end
+function S.summary(id)
+    for out in pairs(live) do
+        if out.id==id then
+            return out.method or "Нет цели",out.group and out.group.used or out.method=="Texture" and 1 or 0,
+                out.note or (out.reduced and "Снижено из-за бюджета частей")
+        end
+    end
+    return "Нет активной формы",0
+end
 function S.report(id)
     local lines,counts={},{}
     local costs={}

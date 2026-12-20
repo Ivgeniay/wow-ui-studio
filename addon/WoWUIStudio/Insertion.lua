@@ -71,6 +71,21 @@ local function capture(f)
     f.text,f.cursor,f.first,f.last=text,cursor,first,last
     return true
 end
+function E.bookmark()
+    local f=E.focus
+    if f and not E.peek and f.box:HasFocus() and capture(f) then
+        return {box=f.box,key=f.box.fieldKey,text=f.text,cursor=f.cursor,first=f.first,last=f.last}
+    end
+end
+function E.restoreBookmark(mark,box)
+    if not mark then return end
+    box=box or mark.box
+    if not box.editable or not box:IsVisible() then return end
+    box:SetText(mark.text)
+    box:SetFocus()
+    box:SetCursorPosition(mark.cursor)
+    if mark.last>mark.first then box:HighlightText(mark.first,mark.last) end
+end
 local function reject(message)
     E.note(message)
     DEFAULT_CHAT_FRAME:AddMessage("WUIS • "..message)

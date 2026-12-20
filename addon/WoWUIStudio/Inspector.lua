@@ -26,17 +26,31 @@ local function preview(p,key,id)
     line(p,(icon and "|T"..icon..":18|t " or "")..(name or "Нет данных в клиенте"))
 end
 
+local details={}
 local function form(p,c)
     local fields=w.Components.GetType(c.type).fields
     local draft=E.draft or w.Model.copy(c.properties)
     E.draft=draft
     for k,f in pairs(fields) do if draft[k]==nil then draft[k]=f.default end end
     local readers,inputs={},{}
+    local function refresh()
+        local mark=E.bookmark()
+        E.refresh()
+        if mark and mark.key then
+            for _,kind in ipairs({"EditBox","Multi"}) do
+                local pool=p.pools[kind] or {}
+                for i=1,pool.used or 0 do
+                    if pool[i].fieldKey==mark.key then return E.restoreBookmark(mark,pool[i]) end
+                end
+            end
+        end
+    end
     local function collect()
         for _,read in ipairs(readers) do read() end
     end
     local function input(target,key,x,width,multi,numeric)
         local box=E.box(p,x,width,target[key],multi)
+        box.fieldKey=(target==draft and "" or target==draft.strokeColor and "stroke" or "sub")..key
         inputs[#inputs+1]=box
         readers[#readers+1]=function()
             local value=box:GetText()
@@ -45,18 +59,12 @@ local function form(p,c)
         return box
     end
     local function choice(title,current,options,set)
-        button(p,5,121,title)
-        local items,b={},nil
+        local items={}
         for _,value in ipairs(options) do items[#items+1]={value,tostring(value)} end
-        b=button(p,129,192,tostring(current).."  >",function()
-            E.dropdown(b,items,current,function(value)
-                collect()
-                set(value)
-                E.refresh()
-                E.note("Черновик • Применить или Esc")
-            end)
-        end,true)
-        p.y=p.y+28
+        E.selectField(p,title,items,current,function(value)
+            collect() set(value) refresh()
+            E.note("Черновик • Применить или Esc")
+        end)
     end
     if c.type=="Texture" then
         E.assetPreview(p,draft,function() collect() E.openTool(c) end)
@@ -67,15 +75,13 @@ local function form(p,c)
     if shape then
         local mask=c.type=="Mask"
         local round=draft.mode=="Circle" or draft.mode=="Ellipse"
-        line(p,"|cff76dcffФорма • результат на холсте|r")
-        local labels={Circle="Circle · Fit",Ellipse="Ellipse · Stretch"}
         keys="mode"
-        if not mask or round then keys=keys.." method" end
-        if draft.mode~="Rectangle" then keys=keys.." quality" end
         if draft.mode=="Rounded Rectangle" then
             keys=keys.." separate "..(draft.separate and "TL TR BL BR" or "radius")
         end
-        if not mask then keys=keys.." layer fillColor passAlpha stroke strokeColor" end
+        if not mask then keys=keys.." fillColor passAlpha stroke strokeColor layer" end
+        if not mask or round then keys=keys.." method" end
+        if draft.mode~="Rectangle" then keys=keys.." quality" end
         local function changed()
             for k,v in pairs(draft) do
                 local old=c.properties[k]
@@ -84,28 +90,25 @@ local function form(p,c)
                 elseif old~=v and not (old==nil and v==fields[k].default) then return true end
             end
         end
-        status=button(p,5,316,changed() and "|cffffbe76Черновик • Применить или Esc" or "Настройки применены")
+        status=button(p,5,316,changed() and "|cffffbe76Черновик • Применить или Esc" or "Применённые значения")
         p.y=p.y+28
         if changed() then E.escape:Show() end
-        for key in keys:gmatch("%w+") do
-            local f=fields[key]
-            if f.enum then
-                local items={}
-                for _,v in ipairs(f.enum) do items[#items+1]={v,labels[v] or v} end
-                E.selectField(p,f.label,items,draft[key],function(value)
-                    collect()
-                    draft[key]=value
-                    E.refresh()
-                end)
-            end
-        end
-    end
+    elseif c.type~="Transform" then E.section(p,"Параметры") end
     for key in keys:gmatch("%w+") do
         local f,v=fields[key],draft[key]
-        if shape and key=="separate" then line(p,"|cff76dcffРадиусы • локальные единицы|r") end
-        if shape and key=="fillColor" then line(p,"|cff76dcffЗаливка и внутренняя обводка|r") end
+        if shape then
+            local heading=({mode="Геометрия",fillColor="Заливка",stroke="Обводка",layer="Отрисовка"})[key]
+            if c.type=="Mask" and (key=="method" or key=="quality" and not (draft.mode=="Circle" or draft.mode=="Ellipse")) then heading="Отрисовка" end
+            if heading then E.section(p,heading) end
+        end
         if shape and f.enum then
-            -- All shape selectors share the floating template menu above.
+            local items={}
+            for _,option in ipairs(f.enum) do
+                items[#items+1]={option,({Circle="Circle · Fit",Ellipse="Ellipse · Stretch"})[option] or option}
+            end
+            E.selectField(p,f.label,items,v,function(value)
+                collect() draft[key]=value refresh()
+            end)
         elseif c.type=="Transform" then
             local x=key:sub(-1)=="X"
             if x then
@@ -128,9 +131,11 @@ local function form(p,c)
         elseif f.enum then
             choice(f.label,v,f.enum,function(option) draft[key]=option end)
         elseif f.type=="boolean" then
-            line(p,(v and "[x] " or "[ ] ")..f.label,function()
-                collect() draft[key]=not v E.refresh()
+            local toggle=button(p,9,312,(v and "[x] " or "[ ] ")..f.label,function()
+                collect() draft[key]=not v refresh()
             end,v)
+            toggle.layoutSelector=true
+            p.y=p.y+28
         elseif f.type=="action" then
             choice(f.label,v.type,f.choices,function(option)
                 local a={type=option}
@@ -211,18 +216,31 @@ local function form(p,c)
             line(p,"Без предпросмотра • сцена выгружена")
         end
     end
-    if shape then
-        line(p,"|cff76dcffДиагностика • применено|r")
+    if shape or c.type=="Transform" then
+        local method,count,note=w.Shapes.summary(c.id)
+        if shape and note then line(p,"|cffffbe76"..note) end
         if c.type=="Mask" then w.Shapes.preview(p,c.id) end
-        line(p,w.Shapes.report(c.id))
-        line(p,"Полосы экспериментальны • без сглаживания")
-        line(p,"Выбор и клик прямоугольные, даже у Secure")
-        for _,other in ipairs(E.object.components) do
-            if other.type=="SecureAction" then
-                line(p,"SecureAction • граф не меняет цвет здесь")
+        local header=(details[c.id] and "- " or "+ ").."Диагностика"
+        if shape then header=header.." • "..method.." · "..count.." частей" end
+        p.y=p.y+11
+        local toggle=button(p,5,316,header,function()
+            collect()
+            details[c.id]=not details[c.id]
+            refresh()
+        end)
+        toggle.layoutSelector=true
+        p.y=p.y+28
+        if details[c.id] then
+            line(p,"Применённые значения • "..c.id)
+            if shape then
+                line(p,"Фактически • "..method.." · "..count.." частей")
+                if method=="Strips" then line(p,"Полосы экспериментальны • без сглаживания") end
+                line(p,"Выбор и клик прямоугольные")
+                if c.type=="Mask" then line(p,"Только Texture • дети не обрезаются") end
             end
         end
-        if c.type=="Mask" then line(p,"Только Texture • дети не обрезаются") end
+    end
+    if shape then
         for _,box in ipairs(inputs) do
             box:SetScript("OnTextChanged",function(field)
                 if field.previewColor then field.previewColor() end
@@ -231,7 +249,7 @@ local function form(p,c)
             end)
         end
     end
-    if c.type=="Shape" or c.type=="Transform" then
+    if details[c.id] and (c.type=="Shape" or c.type=="Transform") then
         local inherited,o=1,E.object
         local interactive=false
         while o do
@@ -244,13 +262,15 @@ local function form(p,c)
             end
             o=E.idx.objects[o.parentId]
         end
-        local a=draft.fillColor and tonumber(draft.fillColor[4]) or 1
+        local a=c.properties.fillColor and c.properties.fillColor[4] or 1
+        line(p,"Frame учитывает группы, цвет — ещё и заливку")
         line(p,("Группы и предки %.1f%% • локально %.1f%%"):format(100*inherited,100*a))
         line(p,("Итог по проекту %.1f%%"):format(100*a*inherited))
         local native=R.FrameAlpha(E.id)
         if native then line(p,("Frame • фактически %.1f%%"):format(100*native)) end
         if interactive and a*inherited<1 then line(p,"Прозрачность не отключает клики") end
     end
+    E.section(p,"Действия формы")
     local errorRow=button(p,5,316,"")
     p.y=p.y+28
     local function fail(reason)
@@ -310,11 +330,12 @@ function E.components(p,o)
     end
     for _,c in ipairs(o.components) do
         local expanded=E.component==c.type
-        button(p,5,175,(expanded and "- " or "+ ")..c.type,function()
+        local head=button(p,5,c.type=="Transform" and 316 or 175,(expanded and "- " or "+ ")..c.type,function()
             E.component=not expanded and c.type or nil
             E.draft=nil
             E.refresh()
-        end,expanded)
+        end)
+        E.tint(head,unpack(E.style.header))
         if c.type~="Transform" then
             button(p,183,65,c.enabled and "[x] Вкл" or "[ ] Выкл",function()
                 E.change(P.SetComponentEnabled,false,c.id,not c.enabled)

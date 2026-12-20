@@ -91,7 +91,7 @@ local function dropdown(t,title,value,options,choose)
             draw(t)
         end)
     end
-    b=button(p,109,212,tostring(value or "Выбрать").."  >",show,true)
+    b=E.valueButton(p,109,212,tostring(value or "Выбрать"),show)
     p.y=p.y+28
     if t.menu==title then t.menu=nil t.show=show end
 end
@@ -163,6 +163,7 @@ local function binding(t,p)
             keys[#keys+1]=d.key
         end
     end
+    E.section(p,"Источник и параметры")
     dropdown(t,"Категория",t.category,categories,function(v) t.category=v t.menu="Источник" end)
     search(t)
     dropdown(t,"Источник",b.source,keys,function(v)
@@ -188,7 +189,7 @@ local function binding(t,p)
             p.y=p.y+28
         end
     end
-    line(p,"Преобразование • черновик")
+    E.section(p,"Преобразование • черновик")
     local conv=b.converter
     dropdown(t,"Формат",conv.type,B.Options(d.type,field.type),function(v)
         if v~=conv.type then b.converter=B.Default(v) end
