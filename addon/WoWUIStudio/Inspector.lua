@@ -178,7 +178,7 @@ local function form(p,c)
             local size=button(p,5,316,"")
             p.y=p.y+28
             E.showSize=function(rect)
-                size.tip=rect and ("Применено • %.3f × %.3f"):format(rect.logicalX,rect.logicalY)
+                size.tip=rect and ("Прямоугольник • "..E.dimensions(rect))
                     or "Без предпросмотра"
                 size.text:SetText(size.tip)
             end

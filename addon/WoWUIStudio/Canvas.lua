@@ -31,6 +31,28 @@ local function markers(f,base,r,p)
     dot(3,r.pivotX,r.pivotY)
 end
 
+function E.dimensions(r)
+    local function brief(n) return (("%.3f"):format(n):gsub("0+$",""):gsub("%.$","")) end
+    return brief(r.logicalX).." x "..brief(r.logicalY)
+end
+local function caption(f,r)
+    local label=f.dimension
+    local text=E.dimensions(r)
+    label:SetText(text)
+    local width=(label.GetStringWidth and label:GetStringWidth() or #text*7)+12
+    local x=r.startX+(r.extentX-width)/2
+    local y=r.startY-24
+    if y<0 then y=r.startY+r.extentY+5 end
+    local plate=f.plate
+    plate:ClearAllPoints()
+    plate:SetWidth(width)
+    plate:SetPoint("BOTTOMLEFT",UIParent,"BOTTOMLEFT",
+        math.max(0,math.min(UIParent:GetWidth()-width,x)),
+        math.max(0,math.min(UIParent:GetHeight()-19,y)))
+    plate:Show()
+    label:Show()
+end
+
 function E.preview()
     local d=E.drag
     local x,y=GetCursorPosition()
@@ -50,9 +72,9 @@ function E.preview()
     if not ok then d.patch=nil E.note(r) return end
     d.patch=patch
     place(d.frame,{x=r.startX*u,y=r.startY*u,width=r.extentX*u,height=r.extentY*u})
-    if E.outlines~=3 then markers(d.frame,g.base,r,p) end
-    E.note(("X %.1f   Y %.1f   •   %.1f × %.1f   •   Esc отменяет"):format(
-        patch.anchoredPositionX,patch.anchoredPositionY,r.logicalX,r.logicalY))
+    if E.outlines~=3 then markers(d.frame,g.base,r,p) caption(d.frame,r) end
+    E.note(("X %.1f   Y %.1f   •   %s   •   Esc отменяет"):format(
+        patch.anchoredPositionX,patch.anchoredPositionY,E.dimensions(r)))
 end
 
 local function down(f,mouse)
@@ -81,6 +103,9 @@ local function up(_,mouse)
     E.drag=nil
     local x,y=GetCursorPosition()
     if not d.patch or (x==d.x and y==d.y) then E.cancel() return end
+    local changed=false
+    for k,value in pairs(d.patch) do if value~=d.props[k] then changed=true end end
+    if not changed then return E.cancel() end
     E.canvas()
     E.change(P.SetComponentProperties,false,d.cid,d.patch)
 end
@@ -118,7 +143,10 @@ local function make()
     h:SetPoint("CENTER",f,"BOTTOMRIGHT")
     E.tint(h,unpack(E.style.focus))
     f.dimension=f:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
-    f.dimension:SetPoint("TOP",f,"BOTTOM",0,-6)
+    f.plate=f:CreateTexture(nil,"ARTWORK")
+    f.plate:SetHeight(19)
+    f.plate:SetTexture(.09,.1,.12,.92)
+    f.dimension:SetPoint("CENTER",f.plate,"CENTER")
     f.dimension:SetTextColor(unpack(E.style.focus))
     return f
 end
@@ -186,9 +214,8 @@ function E.canvas()
             else edge:Hide() end
         end
         if chosen and E.outlines~=3 then
-            f.dimension:SetText(("%.0f × %.0f"):format(g.rect.logicalX,g.rect.logicalY))
-            f.dimension:Show()
-        else f.dimension:Hide() end
+            caption(f,g.rect)
+        else f.dimension:Hide() f.plate:Hide() end
         if E.outlines==3 then f.handle.bg:Hide() else f.handle.bg:Show() end
         if chosen and E.outlines~=3 then markers(f,g.base,g.rect,E.object.components[1].properties)
         else for _,t in ipairs(f.dots) do t:Hide() end end

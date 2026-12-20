@@ -18,6 +18,8 @@ local function layout(saved)
     local w,h=viewport()
     local t={version=1}
     if not plain(saved) or saved.version~=1 then saved={} end
+    local mode=saved.outlines
+    t.outlines=(mode==2 or mode==3) and mode or 1
     for _,key in ipairs(keys) do
         local v=saved[key]
         local bar=key=="bar"
@@ -41,6 +43,11 @@ local function layout(saved)
 end
 local function save()
     WoWUIStudioDB.editorWorkspace=layout(E.layout)
+end
+function E.cycleOutlines()
+    E.outlines=E.outlines%3+1
+    E.layout.outlines=E.outlines
+    save()
 end
 function E.raise(key)
     if E.peek or E.front==key then return end
@@ -93,6 +100,7 @@ end
 function E.loadWorkspace()
     E.vw,E.vh,E.vs=viewport()
     E.layout=layout(WoWUIStudioDB.editorWorkspace)
+    E.outlines=E.layout.outlines
     E.front=nil
     E.windows.tree:SetFrameLevel(10)
     E.windows.info:SetFrameLevel(30)

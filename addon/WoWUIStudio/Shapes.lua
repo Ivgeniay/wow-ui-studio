@@ -316,8 +316,8 @@ function S.report(id)
     for out in pairs(live) do
         if id=="" or out.owner.id==id or out.owner.viewId==id or (out.owner.id and out.id==id) then
             local group=out.group
-            local line=(out.owner.viewId and out.owner.viewId.." / " or "")..out.id.." • "..(out.method or "нет цели").." ×"..
-                (group and group.used or out.method=="Texture" and 1 or 0)..
+            local line=(out.owner.viewId and out.owner.viewId.." / " or "")..out.id.." • "..(out.method or "нет цели").." · "..
+                (group and group.used or out.method=="Texture" and 1 or 0).." частей"..
                 (out.reduced and " • снижено" or "")..(out.note and " • "..out.note or "")
             local bands,last=0
             if out.method=="Strips" then
@@ -325,7 +325,7 @@ function S.report(id)
                     if a.y~=last then bands,last=bands+1,a.y end
                 end
             end
-            line=line.." • "..(S.compare and "High" or out.props.quality).." • полос "..bands..
+            line=line.." • "..(S.compare and "High" or out.props.quality)..(bands>0 and " • полос "..bands or "")..
                 (out.owner.viewId and " • View "..costs[out.owner.viewId].."/576" or "")
             counts[line]=(counts[line] or 0)+1
         end

@@ -347,6 +347,32 @@ local function drag(id,resize,dx,dy)
     assert(P.Revision()==before+1)
     return E.object.components[1].properties
 end
+do
+    E.select(root)
+    local cid=E.object.components[1].id
+    local saved=E.object.components[1].properties
+    assert(P.SetComponentProperties(cid,{sizeDeltaX=135,sizeDeltaY=79}))
+    E.select(root)
+    local f=target(root)
+    local rev=P.Revision()
+    for trial=1,2 do
+        local sx,sy=x,y
+        mouse(f.handle,"Down")
+        for _,delta in ipairs({{3.5,4,"138.5 x 83"},{10,20,"145 x 99"},{16,39,"151 x 118"}}) do
+            x,y=sx+scale*delta[1],sy-scale*delta[2]
+            E.root.scripts.OnUpdate(nil,.01)
+            assert(f.dimension.Text==delta[3] and P.Revision()==rev)
+            assert(math.abs(f.Width-135-delta[1])<.001 and math.abs(f.Height-79-delta[2])<.001)
+        end
+        if trial==1 then E.cancel() assert(f.dimension.Text=="135 x 79" and P.Revision()==rev) end
+        mouse(f.handle,"Up")
+    end
+    assert(P.Revision()==rev+1 and f.dimension.Text=="151 x 118")
+    assert(P.SetComponentProperties(cid,saved))
+    E.cycleOutlines() E.cycleOutlines() E.loadWorkspace() E.canvas()
+    assert(E.outlines==3 and not f.dimension.shown and f.mouse)
+    E.cycleOutlines()
+end
 assert(drag(root,false,16,8).anchoredPositionX==20)
 assert(P.SetComponentProperties(E.object.components[1].id,{scaleX=2,scaleY=2}))
 E.select(child)

@@ -243,11 +243,11 @@ local function setup()
     end)
     local view
     view=E.button(bar,242,112,"Вид  >",function()
-        E.dropdown(view,{{1,"Выбранное"},{2,"Все"},{3,"Без контуров"},
+        E.dropdown(view,{{1,"Контуры • "..({"Выбранное","Все","Скрыты"})[E.outlines]},
             {4,(E.grid and "[x] " or "[ ] ").."Сетка"},{5,(E.dim and "[x] " or "[ ] ").."Приглушить фон"},
             {6,E.solo and "Показать всё" or "Изолировать ветку"},{7,"Сбросить расположение"}},
-            E.outlines or 1,function(i)
-                if i<=3 then E.outlines=i
+            nil,function(i)
+                if i==1 then E.cycleOutlines()
                 elseif i==4 then E.grid=not E.grid
                 elseif i==5 then E.dim=not E.dim
                 elseif i==6 then
