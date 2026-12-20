@@ -97,6 +97,19 @@ function M.index(project, legacyVersion)
             record(g)
             assert(id==g.id,"graph key")
             for _,n in array(g.nodes) do record({id=n.id,name=""}) end
+            if g.groups~=nil then
+                local members={}
+                for _,n in array(g.nodes) do members[n.id]=true end
+                for _,group in array(g.groups) do
+                    record(group)
+                    assert(#group.name<=256 and group.name:find("%S") and type(group.enabled)=="boolean","invalid group")
+                    for _,member in array(group.members) do
+                        assert(members[member],"invalid or repeated group member")
+                        members[member]=nil
+                    end
+                    assert(#group.members>0,"empty group")
+                end
+            end
             for _,e in array(g.edges) do record({id=e.id,name=""}) end
         end
     end

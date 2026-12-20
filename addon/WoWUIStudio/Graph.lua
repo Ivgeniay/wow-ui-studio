@@ -51,6 +51,7 @@ local function config(d,values)
     for k,v in pairs(values or {}) do c[k]=copy(v) end
     return c
 end
+G.Config=config
 local function validate(d,c)
     for k in pairs(c) do assert(d.fields[k],"unknown "..k) end
     for k,f in pairs(d.fields) do
@@ -64,9 +65,48 @@ local function validate(d,c)
     if d.check then d.check(c) end
 end
 
+function G.Membership(g)
+    local map={}
+    for _,group in ipairs(g.groups or {}) do
+        for _,id in ipairs(group.members) do map[id]=group end
+    end
+    return map
+end
+-- First validate the entire document. Then cut inactive paths, including
+-- downstream effects whose only incoming execution was cut at the boundary.
+local function active(g,full)
+    local off,incoming={},{}
+    for id,group in pairs(G.Membership(g)) do if not group.enabled then off[id]=true end end
+    for _,e in ipairs(g.edges) do
+        if full.byId[e.from].d.outputs[e.out]=="Exec" then
+            incoming[e.to]=incoming[e.to] or {}
+            table.insert(incoming[e.to],e.from)
+        end
+    end
+    local function blocked(id)
+        if off[id]~=nil then return off[id] end
+        off[id]=incoming[id]~=nil
+        for _,src in ipairs(incoming[id] or {}) do
+            if not blocked(src) then off[id]=false break end
+        end
+        return off[id]
+    end
+    local doc={id=g.id,variables=g.variables,nodes={},edges={},filtered=true}
+    for _,n in ipairs(g.nodes) do if not blocked(n.id) then table.insert(doc.nodes,n) end end
+    for _,e in ipairs(g.edges) do
+        if not off[e.from] and not off[e.to] then table.insert(doc.edges,e) end
+    end
+    return doc
+end
+
 -- Structural validation also runs for drafts. Reachability and required inputs are launch checks.
 local function compile(g,draft,project)
     assert(#g.nodes<=G.maxNodes and #g.edges<=G.maxEdges,"graph size limit")
+    if not draft and g.groups and #g.groups>0 then
+        local full=compile(g,true,project)
+        for _,p in ipairs(full.list) do assert(p.d,p.id.." unsupported") end
+        g=active(g,full)
+    end
     local plan={byId={},list={},events={}}
     local at="graph"
     local function check()
@@ -169,7 +209,7 @@ local function compile(g,draft,project)
                 end
             end
         end
-        if not draft then assert(#plan.events>0,"missing event") end
+        if not draft and not (g.filtered and #plan.list==0) then assert(#plan.events>0,"missing event") end
     end
     local ok,err=pcall(check)
     if not ok then error(at.." • "..tostring(err),0) end
@@ -222,7 +262,7 @@ function G.Move(id,node,x,y)
 end
 function G.View(id,x,y,z)
     return edit(id,function(g)
-        assert(number(z) and z>=.5 and z<=1.5)
+        assert(number(z) and z>=.005 and z<=1.5)
         g.view=position(x,y)
         g.view.zoom=z
     end,true)
@@ -255,7 +295,8 @@ function G.Add(id,key,values,x,y,link)
         local n={id=alloc(),type=key,version=d.version,config=c,position=position(x or 0,y or 0)}
         assert(#g.nodes<G.maxNodes,"node limit")
         table.insert(g.nodes,n)
-        if link then connect(g,alloc,link.from,link.out,n.id,link.input,false,idx.project)
+        if link and link.to then connect(g,alloc,n.id,link.out,link.to,link.input,true,idx.project)
+        elseif link then connect(g,alloc,link.from,link.out,n.id,link.input,false,idx.project)
         elseif d.resolve then compile(g,true,idx.project) end
         return n.id
     end)
@@ -270,8 +311,61 @@ function G.Configure(id,node,patch)
         if d.resolve then compile(g,true,idx.project) end
     end)
 end
+local function exclude(g,ids)
+    for i=#(g.groups or {}),1,-1 do
+        local members=g.groups[i].members
+        for j=#members,1,-1 do if ids[members[j]] then table.remove(members,j) end end
+        if #members==0 then table.remove(g.groups,i) end
+    end
+end
+function G.Batch(id,ids,dx,dy)
+    return edit(id,function(g)
+        assert(w.Editor.open and next(ids),"Выделите узлы в Edit")
+        for key in pairs(ids) do
+            local n=assert(G.Find(g,key))
+            if dx then n.position=position(n.position.x+dx,n.position.y+dy) end
+        end
+        if dx then return end
+        exclude(g,ids)
+        for i=#g.nodes,1,-1 do if ids[g.nodes[i].id] then table.remove(g.nodes,i) end end
+        for i=#g.edges,1,-1 do
+            local e=g.edges[i]
+            if ids[e.from] or ids[e.to] then table.remove(g.edges,i) end
+        end
+    end,dx~=nil)
+end
+function G.Group(id,action,key,value)
+    return edit(id,function(g,alloc,_,idx)
+        assert(w.Editor.open,"Только Edit")
+        g.groups=g.groups or {}
+        local group,index
+        for i,item in ipairs(g.groups) do if item.id==key then group,index=item,i end end
+        if action=="create" then
+            group={id=alloc(),name=nameOf(key),members={},enabled=true}
+            table.insert(g.groups,group)
+        else assert(group,"Нет группы") end
+        if action=="create" or action=="add" then
+            for _,n in ipairs(g.nodes) do
+                if value[n.id] then table.insert(group.members,n.id) end
+            end
+        elseif action=="exclude" then
+            local ids={}
+            for _,member in ipairs(group.members) do if value[member] then ids[member]=true end end
+            exclude(g,ids)
+        elseif action=="rename" then group.name=nameOf(value)
+        elseif action=="ungroup" then table.remove(g.groups,index)
+        elseif action=="toggle" then group.enabled=not group.enabled
+        else error("Неизвестная операция") end
+        if action=="toggle" and group.enabled or action=="ungroup" and not group.enabled or action=="exclude" and not group.enabled then
+            assert(G.Compile(g,idx.project))
+            w.GraphRuntime.CheckOwners(idx,id)
+        end
+        return group.id
+    end,action=="rename" or action=="create")
+end
 function G.Remove(id,item)
     return edit(id,function(g)
+        exclude(g,{[item]=true})
         local found
         for i,n in ipairs(g.nodes) do if n.id==item then table.remove(g.nodes,i) found=true break end end
         for i=#g.edges,1,-1 do

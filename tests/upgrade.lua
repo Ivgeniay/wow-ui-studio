@@ -16,6 +16,7 @@ local scene=w.Project.Get().scenes[2].id
 local other=assert(w.Project.CreateScene("Авторская"))
 assert(w.Project.CreateObject(other,"?Урон"))
 assert(w.Command("smoke create"))
+WoWUIStudioDB.hunterExample=true
 local original=w.Project.Get()
 local function same(a,b)
     if type(a)~="table" then return a==b end
@@ -27,6 +28,12 @@ assert(mock.boot())
 w=WoWUIStudio
 local P=w.Project
 assert(same(original,P.Get()))
+assert(not w.SetHunterExample and WoWUIStudioDB.hunterExample)
+if old:find("11a") then
+    assert(#P.StatisticsTitles(P.Get(),scene)==0 and mock.boot() and same(original,WoWUIStudio.Project.Get()))
+    print("0.11.0 upgrade and reload OK")
+    return
+end
 assert(#P.StatisticsTitles(P.Get(),scene)==3)
 w.Editor.open=true
 assert(P.RepairStatisticsTitles(scene,P.Revision()))

@@ -8,6 +8,25 @@ local live,owners,failed,ready={},{},{},{}
 local frame,generation=nil,0
 local cascade,delayed=nil,{}
 local losses={}
+-- Only one requested Behavior is sampled. Keep the last transfer, never
+-- retain live records or recompute a source for the inspector.
+local watch
+function A.Watch(id)
+    watch=id and {id=id,ports={},order={}} or nil
+end
+function A.Observed(id)
+    if watch and watch.id==id then return w.Model.copy(watch) end
+end
+local function sample(i,p,direction,key,value,status)
+    local name=p.id..direction..key
+    if not watch.ports[name] then
+        if #watch.order>=128 then watch.ports[table.remove(watch.order,1)]=nil end
+        table.insert(watch.order,name)
+    end
+    local text=value==nil and (status or "нет данных") or type(value)=="table" and
+        (G.types[(direction==">" and p.d.outputs or p.d.inputs)[key]] and B.Describe(value) or "коллекция / запись") or tostring(value)
+    watch.ports[name]="#"..i.calls.." "..text
+end
 local function trace(i,message)
     local t=i.trace
     if #t>=A.history then table.remove(t,1) end
@@ -16,10 +35,21 @@ end
 local function failure(i,message)
     i.errors=i.errors+1
     i.error=i.graph.."/"..i.id.."#"..i.activation.." "..tostring(message)
+    if watch and watch.id==i.id then watch.error=i.error end
     trace(i,i.error)
 end
 local function invoke(i,event)
     local memo,snapshots={},{}
+    local observing=watch and watch.id==i.id
+    if observing then
+        if watch.activation~=i.activation then
+            watch.ports,watch.order,watch.activation,watch.error={},{},i.activation,nil
+        end
+        for key,t in pairs(event.node.d.outputs) do
+            if t=="Exec" then sample(i,event.node,">",key,"Exec")
+            else sample(i,event.node,">",key,event.payload[key],event.payload.status) end
+        end
+    end
     local function charge(p,depth)
         i.node=p.id
         i.ops=i.ops+1
@@ -42,7 +72,10 @@ local function invoke(i,event)
     local function inputs(p,depth)
         return function(k)
             local link=p.data[k]
-            if not link then return p.c[k] end
+            if not link then
+                if observing then sample(i,p,"<",k,p.c[k]) end
+                return p.c[k]
+            end
             local src=link.node
             if not memo[src] then
                 charge(src,depth+1)
@@ -56,6 +89,10 @@ local function invoke(i,event)
             end
             local data=memo[src]
             local v=data[link.port]
+            if observing then
+                sample(i,src,">",link.port,v,data.status)
+                sample(i,p,"<",k,v,data.status)
+            end
             local key=src.id.."."..link.port
             local scalar=G.types[p.d.inputs[k]]
             i.values[key]=v==nil and (data.status or "Unavailable") or (scalar and B.Describe(v) or p.d.inputs[k])
@@ -68,7 +105,13 @@ local function invoke(i,event)
     local function execute(p,depth)
         if not p then return end
         charge(p,depth)
+        if observing then sample(i,p,"<","enter","Exec") end
         local first,second,list=p.d.run(ctx,inputs(p,depth),p)
+        if observing then
+            if first then sample(i,p,">",first,"Exec") end
+            if second then sample(i,p,">",second,"Exec") end
+            if list and #list>0 then sample(i,p,">","body","Exec") end
+        end
         trace(i,p.id.." "..p.d.key.." → "..tostring(first))
         if list then
             for index,item in ipairs(list) do
@@ -244,6 +287,7 @@ function A.CanTarget(idx,node,id)
 end
 function A.Check(idx,obj,g,instance)
     local plan=assert(G.Compile(g,idx.project))
+    local writers,groups={},G.Membership(g)
     for _,p in ipairs(plan.list) do
         if p.d.variable then
             local scene=idx.owner[obj.id].id
@@ -258,6 +302,10 @@ function A.Check(idx,obj,g,instance)
                 if instance then instance.dependencies[c.id]=assert(R.Generation(c.id),"Unavailable "..c.id) end
                 for _,k in ipairs(p.d.writes or {}) do
                     checkWrite(idx,p,c,k)
+                    local address=c.id.."."..k
+                    local prior=writers[address]
+                    assert(not prior or groups[prior]==groups[p.id],"Конфликт записи "..address.." "..tostring(prior))
+                    writers[address]=p.id
                     if instance then
                         assert(A.Free(c.id,k))
                         instance.claims[c.id]=instance.claims[c.id] or {}
@@ -269,6 +317,29 @@ function A.Check(idx,obj,g,instance)
         end
     end
     return plan
+end
+function A.CheckOwners(idx,graphId)
+    local claims={}
+    for id,c in pairs(idx.components) do
+        if c.type=="Behavior" and c.enabled then
+            local g=idx.project.graphs[c.properties.graphId]
+            if g then
+                local ok,plan=pcall(A.Check,idx,idx.owner[id],g)
+                if not ok and g.id==graphId then error(plan,0) end
+                if ok then
+                    for _,p in ipairs(plan.list) do
+                        for _,key in ipairs(p.d.writes or {}) do
+                            local address=p.target.."."..key
+                            local prior=claims[address]
+                            assert(not prior or prior.id==id or prior.graph~=graphId and g.id~=graphId,
+                                p.id.." Конфликт Behavior "..address)
+                            claims[address]={id=id,graph=g.id}
+                        end
+                    end
+                end
+            end
+        end
+    end
 end
 local function start(idx,obj,i)
     local g=assert(idx.project.graphs[i.graph],"missing graph "..i.graph)
@@ -376,6 +447,9 @@ function A.Report(id)
             if id then
                 for target,keys in pairs(i.claims) do
                     for field in pairs(keys) do table.insert(lines,"owns "..target.."."..field) end
+                end
+                if watch and watch.id==k then
+                    for _,name in ipairs(watch.order) do table.insert(lines,name.." "..watch.ports[name]) end
                 end
                 for port,value in pairs(i.values) do table.insert(lines,port.." = "..value) end
                 for _,v in ipairs(i.trace) do table.insert(lines,v) end

@@ -61,12 +61,28 @@ event("PLAYER_TARGET_CHANGED")
 assert(value("E","Text","text")=="Нет цели")
 local click
 for _,f in ipairs(mock.frames()) do if f.scripts.OnClick then click=f.scripts.OnClick end end
+A.Watch(ids.C.Behavior)
 for _,button in ipairs({"LeftButton","RightButton"}) do
     click(nil,button)
     tick()
+    local watched=A.Observed(ids.C.Behavior)
+    local found=false
+    for _,n in ipairs(P.Get().graphs[ids.C.g].nodes) do
+        if n.type=="Click" then
+            local types=G.defs.Click.outputs
+            assert(types.mouse=="String" and types.object=="ObjectRef" and types.exec=="Exec")
+            local ports=watched.ports
+            assert(ports[n.id..">mouse"]:find(button))
+            assert(ports[n.id..">object"]:find(ids.C.id,1,true))
+            assert(ports[n.id..">exec"]:find("Exec"))
+            found=true
+        end
+    end
+    assert(found)
     assert(value("Result","Text","text")==button)
     assert(table.concat(info("C").trace," "):find("Log "..button))
 end
+A.Watch(nil)
 assert(info("C").calls==2)
 mock.combat(true)
 hp=75

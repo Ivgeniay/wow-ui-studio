@@ -447,6 +447,8 @@ lua tests/editor.lua
 lua tests/layout.lua
 lua tests/data.lua
 lua tests/graph.lua
+lua tests/groups.lua
+lua tests/statistics.lua groups
 lua tests/state.lua
 lua tests/events.lua
 lua tests/views.lua
@@ -473,6 +475,8 @@ shasum -a 256 artifacts/WoWUIStudio-0.11.1.zip
 old=$(mktemp -d)
 unzip -q artifacts/history/WoWUIStudio-0.10.0.zip -d "$old"
 lua tests/upgrade.lua "$old/WoWUIStudio"
+unzip -q artifacts/history/WoWUIStudio-0.11.0.zip -d "$old/11a"
+lua tests/upgrade.lua "$old/11a/WoWUIStudio"
 lua tests/statistics.lua manual > "$old/tables.md"
 python3 -c 'from pathlib import Path as P; import sys; assert P("docs/combat-statistics.md").read_text().endswith(P(sys.argv[1]).read_text())' "$old/tables.md"
 ```

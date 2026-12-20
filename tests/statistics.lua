@@ -6,7 +6,19 @@ E.select=function() end
 assert(w.Command("statsdemo create"))
 local scene=P.Get().scenes[2]
 if ...=="manual" then return assert(loadfile("tests/statistics_manual.lua"))(P.Get(),scene) end
-for id,g in pairs(P.Get().graphs) do print(g.name,#g.nodes) end
+for id,g in pairs(P.Get().graphs) do
+    print(g.name,#g.nodes)
+    if ...=="groups" and g.name=="Session / Events + Report" then
+        local ids={}
+        assert(#g.nodes==121)
+        for _,n in ipairs(g.nodes) do if n.type=="Add" then ids[n.id]=true end end
+        assert(next(ids))
+        assert(w.Graph.Group(id,"create","Расчёт",ids))
+        local after=P.Get().graphs[id]
+        for i,n in ipairs(g.nodes) do assert(n.id==after.nodes[i].id) end
+        for i,e in ipairs(g.edges) do assert(e.id==after.edges[i].id) end
+    end
+end
 do
     assert(#P.StatisticsTitles(P.Get(),scene.id)==0)
     local before=P.Get()
