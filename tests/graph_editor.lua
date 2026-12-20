@@ -137,8 +137,13 @@ do
     down(pin(s),"RightButton",16,170)
     press("Справка • String")
     assert(help.current=="String" and help.root.shown)
+    assert(help.root:GetFrameLevel()>E.windows.graph:GetFrameLevel())
     help.Close()
     assert(box().Text=="Чёрный текст" and box().start==2 and box().finish==8 and E.graph.selection==s)
+    assert(help.Open("Click"))
+    box():SetText("Новый ввод")
+    help.Close()
+    assert(box().Text=="Новый ввод" and not box():HasFocus())
     box().scripts.OnEscapePressed(box())
     assert(P.Revision()==rev)
     local function manual()
@@ -149,6 +154,11 @@ do
         assert(v and #v.g.nodes==1 and v.pins["demo-1>mouse"])
         local port=v.pins["demo-1>mouse"].button
         port.scripts.OnEnter(port) port.scripts.OnLeave(port)
+        local z=v.view.zoom
+        click(help.body,"+")
+        assert(v.view.zoom>z)
+        click(help.body,"Обзор")
+        assert(v.view.zoom==z)
         help.body.scroll:SetVerticalScroll(70)
         help.Open("damage")
         assert(help.regions[2].v and #help.regions[2].v.g.edges==5)
@@ -162,12 +172,25 @@ do
         help.Close()
         assert(not help.regions[1].v and not help.root.scripts.OnUpdate)
         assert(P.Revision()==rev and A.Stats().instances==0)
-        return count()
+        local refs,segments=0,0
+        for _,r in pairs(help.regions) do
+            segments=segments+#r.segments
+            if r.v then refs=refs+1 end
+            for _,card in ipairs(r.cards) do
+                if card.record then refs=refs+1 end
+                for _,b in ipairs(card.pools.Button) do
+                    assert(not b.scripts.OnClick and not b.scripts.OnEnter and not b.scripts.OnLeave)
+                end
+            end
+        end
+        assert(refs==0)
+        return count()..","..segments..","..refs
     end
     manual()
     local baseline=manual()
-    for i=1,10 do assert(manual()==baseline) end
-    print("Manual native,texture,font,segments,scripts warm/10",baseline)
+    local after
+    for i=1,10 do after=manual() assert(after==baseline) end
+    print("Manual native,texture,font,graphSegments,scripts,helpSegments,refs warm/10",baseline,after)
 end
 local function cycle()
     down(canvas,"RightButton",290,220)

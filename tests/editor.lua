@@ -97,6 +97,8 @@ assert(w.Command("resetui") and w.Command("resetui") and not E.root)
 WoWUIStudioDB.editorWorkspace=nil
 assert(not E.open and w.Command("play") and w.Command("edit"))
 local bar=E.status.Parent
+assert(loadfile("tests/help.lua"))(mock,click,bar,function(a,b) x,y=a,b end,
+    function(a,b,c) vw,vh,scale=a,b,c end)
 click(bar,"+ Сцена")
 local scene=E.id
 box(1,"Проба")

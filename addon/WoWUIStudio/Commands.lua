@@ -28,6 +28,8 @@ local function status(data)
 end
 
 function studio.Command(message)
+    if message:match("^%s*help%s+debug%s*$") then return studio.Help.Debug() end
+    if message:match("^%s*help%s+close%s*$") then studio.Help.Close() return "Справка закрыта" end
     if message:match("^%s*help%s*$") then return studio.Help.Open() end
     if message=="dialogs" then return studio.Dialogs.Report() end
     local view=message:match("^views%s*(%S*)$")

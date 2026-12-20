@@ -34,7 +34,10 @@ events:SetScript("OnEvent", function(self, event, unit)
         self:RegisterEvent("DISPLAY_SIZE_CHANGED")
         self:SetAllPoints(UIParent)
         self:SetScript("OnSizeChanged",function()
-            if studio.ready and not InCombatLockdown() then studio.Runtime.Relayout() end
+            if studio.ready and not InCombatLockdown() then
+                studio.Runtime.Relayout()
+                studio.Help.Resize()
+            end
         end)
         self:RegisterEvent("PLAYER_REGEN_DISABLED")
         self:RegisterEvent("SPELLS_CHANGED")
@@ -43,7 +46,7 @@ events:SetScript("OnEvent", function(self, event, unit)
     end
     if event=="DISPLAY_SIZE_CHANGED" or event=="PLAYER_REGEN_ENABLED" or event=="PLAYER_ENTERING_WORLD" then
         studio.Runtime.Relayout()
-        if event=="DISPLAY_SIZE_CHANGED" then return end
+        if event=="DISPLAY_SIZE_CHANGED" then studio.Help.Resize() return end
     end
     if event=="SPELLS_CHANGED" then studio.SpellBook.Clear() end
     if event=="PLAYER_REGEN_ENABLED" then studio.Bindings.Restore() end
