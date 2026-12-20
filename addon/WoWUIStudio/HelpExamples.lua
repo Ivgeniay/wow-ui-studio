@@ -35,7 +35,13 @@ local function document(source,context)
 end
 local function config(v,key)
     local d=G.defs[key]
-    if d.fields.var then
+    if key=="NumberText" then return {precision=1,suffix="%"}
+    elseif key=="BooleanText" then return {yes="Готово",no="Ждите"}
+    elseif key=="BooleanColor" then return {yes={0,1,0,1},no={1,0,0,1}}
+    elseif key=="List.SortByField" then return {kind=rows,field="Damage",descending=true}
+    elseif key=="List.FilterByField" then return {kind=rows,field="Damage",op=">"}
+    elseif d.fields.spellId then return {spellId=3044}
+    elseif d.fields.var then
         local t=d.category=="Map" and stats or d.category=="List" and rows or "Number"
         return v.var(key=="Variable.Changed" and "Счётчик" or "Данные",t)
     elseif d.fields.kind then
@@ -60,7 +66,8 @@ function H.Example(key,values,source,context)
             link(add(d.clickOnly and "Click" or "Start",nil,4,y),"exec",id,k)
         elseif constants[t]~=nil then
             local value=constants[t]
-            if t=="Number" then value=({a=6,b=2,min=0,max=10,index=1})[k] or value end
+            if t=="Number" then value=({a=6,b=2,min=0,max=10,index=1,key=1,compare=0})[k] or value end
+            if key:find("Equal%.Number") then value=2 end
             link(add(t,{value=value},4,y),"value",id,k)
         else
             link(add("Variable.Get",v.var("Вход"..k,t),4,y),"value",id,k)
@@ -70,18 +77,23 @@ function H.Example(key,values,source,context)
     if key=="On.AuraRemoved" then
         local test=add("Equal.SpellID",nil,612,142)
         local gate=add("AND",nil,850,92)
-        local branch=add("Branch",nil,1080,8)
-        local log=add("Log.String",nil,1310,8)
+        local known=add("AND",nil,1080,96)
+        local branch=add("Branch",nil,1310,8)
+        local log=add("Log.String",nil,1540,8)
         link(id,"SpellID",test,"a")
         link(add("SpellID",{value=21562},260,720),"value",test,"b")
         link(id,"SpellIDAvailable",gate,"a")
         link(test,"value",gate,"b")
         link(id,"exec",branch,"enter")
-        link(gate,"value",branch,"condition")
+        link(gate,"value",known,"a")
+        link(id,"DestGuidAvailable",known,"b")
+        link(known,"value",branch,"condition")
         link(branch,"yes",log,"enter")
         link(id,"DestGuid",log,"value")
     elseif d.subscribe then
-        local out=key=="Variable.Changed" and d.outputs.value=="Number" and "value" or nil
+        local out=key=="Variable.Changed" and G.defs["Log."..tostring(d.outputs.value)] and "value" or nil
+        if key=="On.Heal" then out="EffectiveAmount" end
+        if key=="On.SpellCast" then out="SpellIDAvailable" end
         for _,k in ipairs(S.Keys(d.outputs)) do
             if not out and G.defs["Log."..d.outputs[k]] then out=k break end
         end
@@ -89,6 +101,17 @@ function H.Example(key,values,source,context)
         link(id,"exec",log,"enter")
         if out then link(id,out,log,"value")
         else link(add("String",{value="Событие"},250,104),"value",log,"value") end
+    elseif key=="Chat.PreviewList" then
+        local var=v.g.nodes[3].config.var
+        local append=add("List.Append",{var=var},255,250)
+        link(add("Start",nil,4,250),"exec",append,"enter")
+        link(add("String",{value="Лис"},4,340),"value",append,"value")
+    elseif key=="Sequence" or key=="Branch" then
+        for j,k in ipairs(S.Keys(d.outputs)) do
+            local log=add("Log.Number",nil,745,8+(j-1)*110)
+            link(id,k,log,"enter")
+            link(add("Number",{value=j},505,55+(j-1)*110),"value",log,"value")
+        end
     elseif d.evaluate then
         local out=d.outputs.value and "value" or "found"
         local t=assert(d.outputs[out],key)

@@ -111,6 +111,13 @@ if copyTest then
     mock.combat(true)
     assert(w.Command("stats off") and w.Command("stats on"))
     mock.combat(false)
+    local packet=assert(P.ExportScene(scene.id))
+    E.open=true
+    local nextId=P.Get().nextId
+    local other=assert(P.CommitImport(assert(P.PlanImport(packet)),packet))
+    assert(P.Get().nextId>nextId and not R.IsSceneLoaded(other))
+    E.open=nil
+    check(1,"me150")
     click(5) press(3) check(1)
     print("Independent copy 100 + hidden 50, tab, preview, reset OK")
     return

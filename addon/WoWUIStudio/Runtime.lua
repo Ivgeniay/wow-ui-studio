@@ -265,6 +265,8 @@ function R.ShowScene(id,visible)
     if R.Hidden(id)==not visible then return true end
     local protected=false
     for _,o in ipairs(scene.order) do
+        local f=scene.objects[o.id].frame
+        if InCombatLockdown() and f and f.IsProtected and f:IsProtected() then return nil,"Combat Lockdown" end
         for _,c in ipairs(o.components) do
             if c.type=="SecureAction" or c.type=="KeyBinding" then protected=true end
         end

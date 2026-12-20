@@ -112,6 +112,25 @@ do
     local warm=cancelImport()
     for i=1,10 do assert(cancelImport()==warm) end
     print("Transfer UI warm/10",warm)
+    local rev=P.Revision()
+    local main=P.Get().scenes[1]
+    E.openTransfer(main.id)
+    local panel=E.transfer
+    local text=panel.pools.Multi[1]:GetText()
+    assert(text==P.ExportScene(main.id))
+    click(panel,"Часть →")
+    assert(panel.pools.Multi[1]:GetText()==w.Transfer.Parts(text)[1])
+    click(panel,"Целиком")
+    click(panel,"Выделить всё")
+    click(panel,"Отмена")
+    click(E.project,"Импорт сцены")
+    panel.pools.Multi[1]:SetText(text)
+    click(panel,"Проверить")
+    assert(panel.pools.Multi[2]:GetText():find(main.name,1,true))
+    panel.pools.Multi[1]:SetText(text.."x")
+    click(panel,"Импортировать копию")
+    click(panel,"Отмена")
+    assert(P.Revision()==rev)
 end
 assert(loadfile("tests/help.lua"))(mock,click,bar,function(a,b) x,y=a,b end,
     function(a,b,c) vw,vh,scale=a,b,c end)

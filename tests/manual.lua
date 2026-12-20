@@ -18,13 +18,23 @@ local function check(v)
 end
 local function blocks(entry,d)
     local ports={}
-    for _,b in ipairs(H.blocks(entry)) do
+    local list=H.blocks(entry)
+    if d then
+        assert(list[1]==d.manual.description)
+        local text={}
+        for _,b in ipairs(list) do if type(b)=="string" then text[#text+1]=b end end
+        local article=table.concat(text)
+        for k in pairs(d.fields) do assert(article:find(k.." — ",1,true),entry.id.."."..k) end
+        assert(article:find("Соедините порты",1,true) and article:find("/wuis graphs",1,true))
+    end
+    for _,b in ipairs(list) do
         if type(b)=="table" then
             if b.link then assert(H.pages[b.link],b.link) end
             if b.port then
                 local dir,key=b.port:match("([<>])(.+)$")
                 local t=(dir=="<" and d.inputs or d.outputs)[key]
                 assert(t and b.label:find(S.Label(b.target.data,t),1,true),b.label)
+                assert(b.label:find(" — ",1,true))
                 ports[dir..key]=true
             end
             if b.diagram then

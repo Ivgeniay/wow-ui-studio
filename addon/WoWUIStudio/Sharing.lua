@@ -27,7 +27,8 @@ local function extract(data,id)
             local p=c.properties
             if c.type=="Behavior" and p.graphId~="" and not doc.graphs[p.graphId] then
                 local g=needed(data.graphs,p.graphId)
-                doc.graphs[g.id]=g
+                doc.graphs[g.id]=M.copy(g)
+                doc.graphs[g.id].view=nil
                 for _,v in pairs(g.variables) do collect(v.type) end
                 for _,n in ipairs(g.nodes) do if n.config.kind then collect(n.config.kind) end end
             elseif c.type=="CollectionView" and p.templateId~="" then
@@ -47,6 +48,12 @@ local function check(doc,notes)
     local data={id="transfer",name="",schemaVersion=7,nextId=1e12,scenes={M.copy(s)},
         graphs=doc.graphs,templates=doc.templates,records=doc.records}
     data.scenes[1].enabled=false
+    local total=0
+    for _,g in pairs(data.graphs) do
+        assert(#g.nodes<=G.maxNodes and #g.edges<=G.maxEdges,"Лимит графа")
+        total=total+#g.nodes
+    end
+    assert(total<=2048,"Лимит нод")
     local idx=M.index(data)
     for id in pairs(idx.ids) do
         assert(id~="self" and #id<=128 and id:match("^[%w_%-]+$"),"Недопустимый ID")
@@ -80,7 +87,10 @@ local function check(doc,notes)
                         local a=p[key]
                         note(o.name.." • SecureAction "..key.." "..a.type.." "..(a.text or a.spellId or a.itemId or ""))
                     end
-                elseif c.type=="KeyBinding" then note(o.name.." • KeyBinding "..p.key.." "..p.mouseButton)
+                elseif c.type=="KeyBinding" then
+                    note(o.name.." • KeyBinding "..p.key.." "..p.mouseButton)
+                    local free,why=w.Runtime.CheckKey(p.key)
+                    if not free then note("Конфликт клавиши • "..why) end
                 elseif c.type=="Texture" then resource(p) end
             end
         end
@@ -99,7 +109,7 @@ local function check(doc,notes)
         for _,n in ipairs(g.nodes) do
             fields(n,"id type version config position")
             fields(n.position,"x y")
-            assert(math.abs(n.position.x)<=100000 and math.abs(n.position.y)<=100000,"position")
+            assert(type(n.position.x)=="number" and type(n.position.y)=="number" and math.abs(n.position.x)<=100000 and math.abs(n.position.y)<=100000,"position")
             local d=needed(G.defs,n.type)
             assert(d.version==n.version,"Версия ноды "..n.type)
             G.ValidateConfig(d,n.config)
@@ -297,6 +307,7 @@ function E.closeTransfer()
     if not panel or not panel.shade:IsShown() then return end
     panel.shade:Hide()
     E.transfer=nil
+    for _,button in ipairs(panel.pools.Button) do button.run=nil end
     if not InCombatLockdown() then
         for _,box in ipairs(panel.pools.Multi) do box:SetText("") box.initial="" end
         E.resetPanel(panel)
@@ -354,7 +365,7 @@ function E.openTransfer(id,review)
     end
     if id then
         local text,notes=P.ExportScene(id)
-        if not text then return show(notes) end
+        if not text then message("Исправьте зависимости перед переносом") return show(notes) end
         local parts=X.Parts(text)
         local page=0
         local function display(i)
@@ -372,11 +383,12 @@ function E.openTransfer(id,review)
         button(380,115,"Целиком",function() display(0) end)
         display(0)
         local complete=show(notes)
+        if not complete then message("Обзор обрезан • доверие заблокировано") end
         if review and complete then
             local revision=P.Revision()
             p.y=260
             button(10,600,"Доверять действиям этой копии • загрузить отдельно",function()
-                local current,details=P.ExportScene(id)
+                local current=P.ExportScene(id)
                 if text~=current or summary:GetText()~=notes:gsub("|","||") then return E.openTransfer(id,true) end
                 local ok,err=P.TrustScene(id,revision)
                 finish(ok and id,err)
@@ -386,6 +398,7 @@ function E.openTransfer(id,review)
         local bag,token,full,paste,shown={}
         local function verify()
             token=nil
+            message("Проверка вставки")
             paste=input:GetText()
             local ok,text,progress=pcall(X.Receive,bag,paste)
             if not ok then return show(tostring(text)) end

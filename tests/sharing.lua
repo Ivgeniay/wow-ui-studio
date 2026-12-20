@@ -7,6 +7,8 @@ local scene=P.Get().scenes[2]
 local original=assert(P.ExportScene(scene.id))
 print("Original",#original,#X.Parts(original))
 local gid=next(P.Get().graphs)
+assert(G.View(gid,17,43,1.3))
+assert(P.ExportScene(scene.id)==original)
 local label="Заголовок\nui-875"
 for id,g in pairs(P.Get().graphs) do
     if g.name:find("^View / ") then
@@ -25,6 +27,13 @@ assert(P.ExportScene(scene.id)==text)
 local parts=X.Parts(text)
 print("Modified",#text,#parts)
 local bag={}
+local badParts=X.Parts(original)
+assert(not pcall(X.Receive,{[1]="different"},badParts[1]))
+local deep={}
+local cursor=deep
+for i=1,34 do cursor[1]={} cursor=cursor[1] end
+assert(not pcall(X.Encode,deep))
+assert(not pcall(X.Encode,{v=string.rep("x",4097)}))
 assert(not X.Receive(bag,parts[2]) and not X.Receive(bag,parts[2]))
 assert(not pcall(X.Receive,bag,X.Parts(original)[1]))
 assert(not pcall(X.Receive,bag,parts[1].."x"))
@@ -51,6 +60,11 @@ end
 assert(not P.CommitImport(assert(P.PlanImport(text)),original))
 mock.combat(true)
 assert(not P.PlanImport(text))
+mock.combat(false)
+assert(P.Get().nextId==before)
+local locked=assert(P.PlanImport(text))
+mock.combat(true)
+assert(not P.CommitImport(locked,text))
 mock.combat(false)
 assert(P.Get().nextId==before)
 local stale=assert(P.PlanImport(text))
@@ -98,4 +112,33 @@ assert(R.LoadScene(id))
 E.open=nil
 w.GraphRuntime.Sync()
 assert(w.GraphRuntime.Stats().instances==5,w.GraphRuntime.Report())
+E.open=true
+local custom=assert(P.CreateScene("Связи"))
+local owner=assert(P.CreateObject(custom,"Владелец"))
+local record=assert(w.State.Edit("add",nil,nil,"RecordA"))
+local field=assert(w.State.Edit("add",record,nil,"Ref","ObjectRef",owner))
+local parent=assert(w.State.Edit("add",nil,nil,"RecordB"))
+local nested=assert(w.State.Edit("add",parent,nil,"Inner",record))
+assert(w.State.Edit("add",custom,nil,"State",parent))
+local second=assert(P.CreateObject(custom,"Второй"))
+local shared=assert(G.Create("Общий"))
+local start=assert(G.Add(shared,"Start"))
+local log=assert(G.Add(shared,"Log.String"))
+local val=assert(G.Add(shared,"String",{value="ui-875"}))
+assert(G.Link(shared,start,"exec",log,"enter"))
+assert(G.Link(shared,val,"value",log,"value"))
+for _,id in ipairs({owner,second}) do assert(P.AddComponent(id,"Behavior",{graphId=shared})) end
+local textId=assert(P.AddComponent(owner,"Text"))
+assert(P.SetBinding(textId,"text",{source="Unit.Name",params={unit="player"},converter={type="Identity"}}))
+local pack=assert(P.ExportScene(custom))
+local new=assert(P.CommitImport(assert(P.PlanImport(pack)),pack))
+local doc=X.Decode(assert(P.ExportScene(new)))
+local sharedCopy=doc.scene.objects[1].components[2].properties.graphId
+assert(sharedCopy~=shared and doc.scene.objects[2].components[2].properties.graphId==sharedCopy)
+assert(#w.State.Keys(doc.graphs)==1 and doc.graphs[sharedCopy])
+assert(doc.scene.objects[1].components[3].bindings.text.params.unit=="player")
+local _,cell=next(doc.scene.variables)
+local _,inner=next(cell.default)
+local _,target=next(inner)
+assert(target~=owner and target==doc.scene.objects[1].id)
 print("Sharing, isolated dependencies, rejection and reload OK")

@@ -29,6 +29,17 @@ w=WoWUIStudio
 local P=w.Project
 assert(same(original,P.Get()))
 assert(not w.SetHunterExample and WoWUIStudioDB.hunterExample)
+if select(2,...)=="0.11.1b" then
+    local preview=false
+    for _,g in pairs(P.Get().graphs) do
+        for _,n in ipairs(g.nodes) do
+            if n.type=="Chat.PreviewList" then assert(n.config.channel=="LOCAL") preview=true end
+        end
+    end
+    assert(preview and mock.boot() and same(original,WoWUIStudio.Project.Get()))
+    print("0.11.1b explicit LOCAL, IDs and reload OK")
+    return
+end
 if select(2,...)=="0.11.0" then
     assert(#P.StatisticsTitles(P.Get(),scene)==0 and mock.boot() and same(original,WoWUIStudio.Project.Get()))
     print("0.11.0 upgrade and reload OK")

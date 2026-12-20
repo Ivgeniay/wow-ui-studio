@@ -236,7 +236,6 @@ local function diagram(i,v)
         E.tint(canvas,.055,.074,.10)
         canvas:EnableMouse(true)
         clip:EnableMouseWheel(true)
-        clip:SetScript("OnMouseWheel",function(_,dy) scroll(body.scroll,dy) end)
         r={canvas=canvas,clip=clip,cards={},segments={}}
         r.render=E.graphRenderer(canvas,clip,r.cards,r.segments)
         regions[i]=r
@@ -247,7 +246,7 @@ local function diagram(i,v)
     v.height=math.min(370,v.tall+24)
     local fit=math.min(1,(v.width-20)/v.wide,(v.height-20)/v.tall)
     current.cameras=current.cameras or {}
-    local camera=current.cameras[i] or {step=0}
+    local camera=current.cameras[i] or {}
     current.cameras[i]=camera
     v.view={}
     v.follow=function(key) navigate({id=key}) end
@@ -360,7 +359,7 @@ local function release(only)
             r.canvas:SetScript("OnMouseUp",nil)
             r.canvas:SetScript("OnUpdate",nil)
             r.canvas:SetScript("OnMouseDown",nil)
-            r.v.reveal=nil
+            r.v.down,r.v.up,r.v.wheel,r.v.reveal=nil,nil,nil,nil
             for _,card in ipairs(r.cards) do
                 card.record=nil
                 for _,b in ipairs(card.pools.Button or {}) do
@@ -507,10 +506,7 @@ place=function()
     root.move:SetWidth(width-98)
     root.close:ClearAllPoints()
     root.close:SetPoint("TOPLEFT",root,"TOPLEFT",width-94,-4)
-    if current and current.large then
-        left=0
-        tree.scroll:Hide() root.divider:Hide()
-    else tree.scroll:Show() root.divider:Show() end
+    tree.scroll:Show() root.divider:Show()
     root.divider:ClearAllPoints()
     root.divider:SetPoint("TOPLEFT",root,"TOPLEFT",left,-72)
     root.divider:SetHeight(height-94)
@@ -621,13 +617,13 @@ local function setup()
     local function find()
         query=search:GetText()
         tree.scroll:SetVerticalScroll(0)
-        if current.large then current.large=nil guard(reflow) else guard(topics) end
+        guard(topics)
     end
     search:SetScript("OnEnterPressed",find)
     search:SetScript("OnEscapePressed",function() search:ClearFocus() H.Close() end)
     command(controls,320,72,"Поиск",find)
     command(controls,396,90,"Очистить",function() search:SetText("") find() end)
-    command(controls,490,155,"Сбросить окно",function() layout={} current.large=nil guard(reflow) save() end)
+    command(controls,490,155,"Сбросить окно",function() layout={} guard(reflow) save() end)
     root.close=command(controls,476,87,"Закрыть",function() H.Close() end)
     root.divider=grip("split")
     root.divider:SetWidth(7)

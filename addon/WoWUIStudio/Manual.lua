@@ -10,7 +10,7 @@ end
 local function link(id) return {link=id} end
 local function diagram(v) return {diagram=v} end
 article("Начало работы","home","Своя панель здоровья",
-    "Версия 0.11.1b • Вне боя введите /wuis edit. Нажмите + Сцена, задайте имя и загрузите сцену. Нажмите + Объект. В Transform задайте размер 240 x 30 и примените.",
+    "Версия 0.11.2 • Вне боя введите /wuis edit. Нажмите + Сцена, задайте имя и загрузите сцену. Нажмите + Объект. В Transform задайте размер 240 x 30 и примените.",
     "Добавьте ProgressBar. Укажите min 0, max 100. У value нажмите + Связь, выберите Unit.Health.Percent, unit player и прямое преобразование. Нажмите «Применить связь».",
     "Создайте дочерний объект с Text. Свяжите text с тем же источником, выберите NumberText, precision 0 и suffix %. Подтвердите. В Play при половине здоровья ожидайте половину полосы и 50%.",
     "Настройки сохраняются при подтверждении. Выполните /reload, откройте Edit и найдите сцену по имени. Если окна сместились, /wuis resetui восстановит компоновку и отменит черновики.",link("color"))
@@ -18,6 +18,14 @@ article("Сцены и проект","scenes","Активность, ресур�
     "Галочка объекта хранит его собственную активность. Выключите предка и посмотрите причину приглушения ребёнка. Изоляция в меню «Вид» показывает выбранную ветвь для редактирования.",
     "Выгрузка сцены останавливает подписки и освобождает состояние. После загрузки снова действуют defaults. В Проекте выберите граф, тип или шаблон и проверьте «Где используется». Изменения общего ресурса затронут всех его владельцев.",
     "Для удаления выберите сцену или объект в дереве, прочтите план зависимостей. Разрешите каждую внешнюю ссылку или отмените. После подтверждения понадобится резервная копия для восстановления.",link("commands"))
+article("Сцены и проект","sharing","Экспорт и импорт сцены",
+    "В Edit выберите сцену в дереве → Экспорт → Выделить всё. Скопируйте через Cmd+C или Ctrl+C. При обрезке нажмите Часть → и передайте все номера отдельно. Формат WUIS1, схема 7, предел 1 МиБ.",
+    "В Проекте нажмите Импорт сцены. Вставьте весь пакет или очередную часть, нажмите Проверить. Сверьте состав, переименования, макросы, клавиши и чат. Только Импортировать копию сохраняет новую выключенную сцену.",
+    "Изучите копию в дереве. В её свойствах нажмите Проверить действия и доверие. Разрешайте только понятные действия. Загрузите отдельно. Суммы сессии, доверие и псевдоним автора не переносятся.",link("visibility"),link("report"))
+article("Команды","visibility","Макросы и видимость сцены",
+    "В Edit у сцены введите свободный псевдоним stats и нажмите Псевдоним • ОК. Используйте до 24 латинских букв, цифр и _, начиная с буквы. Нажмите строку макроса для копирования.",
+    'В Play введите /wuis stats status. Команда /wuis stats off прячет сцену без остановки сбора, /wuis stats on показывает или загружает. Для переключения подойдёт /wuis scene "Статистика боя" toggle. В кавычках укажите своё имя сцены.',
+    "Скрытие действует до Edit, выгрузки или /reload. Выгрузка сбросит суммы. В бою переключаются только загруженные сцены без защищённых кнопок и клавиш.",link("sharing"))
 article("Верстка","layout","Transform и размер на Canvas",
     "В Transform задайте Anchor и Pivot в долях 0…1. При центральной привязке позиция 0, 0 совпадает с центром родителя. Pivot определяет точку опоры, scale умножает локальный размер.",
     "Потяните нижний правый угол. Размер показан до масштабирования. При Stretch X размер равен ширине зоны между anchors плюс Size Delta X. Для родителя 300 и delta −20 получится 280. Отпустите ЛКМ для сохранения или нажмите Esc.",
@@ -73,6 +81,8 @@ article("Рецепты","reset","Смена состава и подтверж�
 article("Рецепты","report","Предпросмотр отчёта и топ-3",
     "В графе Events + Report найдите List.Take перед List.ForEach. Смените count с 5 на 3 и нажмите Enter. Подключение List.Take.value → List.ForEach.source сохраняется.",
     "Клик «Отчёт» очищает Report, добавляет заголовок, затем в body через List.Append добавляет строки. Из done переходите к Branch с условием List.Count(Report) > 1. Из yes в Chat.PreviewList.enter, Variable.Get(Report).value → value.",
+    "Для существующей Combat Statistics откройте Session → Events → Behavior → Открыть граф → Session / Events + Report. Выберите Chat.PreviewList и смените channel на CURRENT. Для одной строки так же настраивается Chat.Preview.",
+    "CURRENT берёт адрес активного ввода WoW при нажатии. Проверьте SAY, PARTY, RAID, GUILD, номер CHANNEL с именем или адресата WHISPER. Если ввод закрылся, подтвердите показанный адрес вручную или выберите Только LOCAL. При смене адреса обновите просмотр. Каждая страница требует отдельного нажатия Отправить.",
     "При LOCAL проверьте заголовок и максимум три строки без отправки. Отправка показанной страницы в группу требует физической кнопки «Отправить». Смена адресатов может отменить запрос.",link("Chat.PreviewList"))
 article("Отладка","debug","От события до строки",
     "Выберите Behavior → Открыть граф → узел → Диагностика → Наблюдать. В Play воспроизведите событие. Введите /wuis graphs и выберите ID Behavior. Обновите снимок. В Edit откройте тот же узел, проверьте номер события и значение у связи.",
@@ -87,7 +97,8 @@ for _,key in ipairs(S.Keys(G.defs)) do
     article("Альманах нод",key,key,d.manual.description)
     local p=pages[key]
     p.category=d.section
-    p.index=d.search.." "..(({["Log.Boolean"]="записать результат проверки",["On.AuraRemoved"]="снятие эффекта",["Variable.Changed"]="изменение счётчика"})[key] or "")
+    local related=({Map="damage",List="damage",Variable="counter",Debug="debug",Chat="report"})[d.category]
+    p.index=d.search.." "..(related and pages[related].title or "").." "..(({["Log.Boolean"]="записать результат проверки",["On.AuraRemoved"]="снятие эффекта",["Variable.Changed"]="изменение счётчика"})[key] or "")
 end
 function H.matches(p,q)
     if p.category and not p.indexed then
@@ -106,6 +117,14 @@ local meanings={
         present="true при уведомлении о записи"},
     Click={exec="запускает обработчик клика",mouse="имя кнопки мыши, например LeftButton",
         object="ссылка на объект, по которому кликнули"}
+}
+local values={
+    ["Log.Boolean"]="ответ проверки для журнала",["Variable.Set"]="новое значение переменной",
+    ["Variable.Get"]="текущее значение переменной",["Map.Upsert"]="запись для добавления или замены",
+    ["Map.Get"]="найденная запись или начальное значение типа",["Chat.PreviewList"]="строки отчёта в порядке вывода",
+    ["Chat.Preview"]="текст для проверки перед отправкой",["UI.Visible"]="true показывает, false скрывает ветку",
+    ["UI.ScrollTo"]="номер первой строки с единицы",["List.Append"]="новый элемент в конце списка",
+    ["On.GroupChanged"]="новый состав группы",["On.GroupAvailability"]="доступен ли состав группы"
 }
 local glossary={
     previous="предыдущее значение",version="номер обновления",present="есть данные",
@@ -129,7 +148,9 @@ local glossary={
 }
 local function meaning(key,k,dir)
     if meanings[key] and meanings[key][k] then return meanings[key][k] end
+    if k=="key" and key=="List.Remove" then return "номер строки с единицы" end
     if k=="key" then return key:find("^Map") and "ключ строки словаря" or "метка связи вопроса с ответом" end
+    if k=="value" and values[key] then return values[key] end
     if k=="value" then return dir==">" and "результат для следующей ноды" or dir=="<" and "данные из выхода того же типа" or "постоянное значение" end
     if k:match("Available$") then return "true, если известно поле "..k:gsub("Available$","") end
     return assert(glossary[k],k)
@@ -141,7 +162,14 @@ local function instructions(v,add)
         names[n.id]=i
         for _,k in ipairs(S.Keys(n.config)) do
             local val=n.config[k]
-            if k=="var" then val=v.defs[n.id].variable.name end
+            if k=="var" then
+                local variable=v.defs[n.id].variable
+                val=variable.name.." ("..S.Label(v.data,variable.type)..")"
+            elseif k=="kind" then val=S.Label(v.data,val)
+            elseif k=="field" then
+                local _,record=S.Parts(n.config.kind)
+                val=S.Record(v.data,record).fields[val].name
+            elseif val=="self" and k=="target" then val="компонент на том же объекте" end
             label=label.." "..k.."="..(val=="" and "выберите в редакторе" or w.Bindings.Describe(val))
         end
         items[i]=label
@@ -169,22 +197,39 @@ local function card(p,entry)
         if f.component then setting=" • "..f.component.." в той же сцене" end
         local default=description(defaults[k])
         if k=="var" and d.variable then actual=d.variable.name.." ("..d.scope..", "..S.Label(v.data,d.variable.type)..")" end
-        add(k.." — "..meaning(key,k).." • "..f.type.." • по умолчанию "..(default=="" and "пусто" or default)..setting.." • пример "..description(actual))
+        if k=="kind" then actual=S.Label(v.data,actual) end
+        if k=="field" then
+            local _,record=S.Parts(G.Find(v.g,v.main).config.kind)
+            actual=S.Record(v.data,record).fields[actual].name
+        end
+        local required=(k=="kind" or k=="var" or k=="field") and " • выберите обязательно" or " • можно оставить исходное"
+        add(k.." — "..meaning(key,k).." • "..f.type..required.." • по умолчанию "..(default=="" and "пусто" or default)..setting.." • пример "..description(actual))
     end
     local first=v
     if key=="Click" then first=H.Fragment(v,1,1,{{5,5}}) end
     add(diagram(first))
     instructions(v,add)
+    if d.fields.target then add("Добавьте компонент "..d.fields.target.component.." на объект с Behavior или выберите его в той же сцене. self означает тот же объект.") end
+    if key:match("^Watch%.") then
+        add("Измените источник в игре. В примере Log.Boolean записывает доступность при обновлении. При true можно читать value. Для заклинания выберите известный ID из книги.")
+    elseif key:match("^Read%.") then
+        add("Перед Play выберите существующую цель или своё заклинание. Итог содержит снимок при запуске. Для недоступного источника задайте useFallback и резервное значение.")
+    elseif d.category=="List" and not entry.sample then
+        add("Список начинается пустым. Для примеров с данными вставьте перед основной веткой List.Append по одному разу на элемент. Соедините Start с первым enter, затем каждый next со следующим enter. Для записей задайте Damage через Record.WithField. После удаления первой строки в списке из одного элемента останется 0 строк.")
+    elseif d.category=="Map" and key~="Map.Upsert" and not entry.sample then
+        add("Начните с пустого словаря. Для заполненного примера соедините Start с Map.Upsert и ведите его next к действию на схеме. Для двух ключей вставьте два Upsert подряд.")
+    end
     if key=="Log.Boolean" then
         add("Соедините Start.exec → Log.Boolean.enter и Boolean(true).value → Log.Boolean.value. В Play откройте /wuis graphs, выберите ID Behavior. В конце снимка найдите trace (журнал выполнения), строку с ID ноды и Log true. В Edit замените true на false и снова перейдите в Play. Log false означает отрицательный ответ. Если строки нет, проверьте запуск, провод enter и обновите снимок.")
     elseif key=="On.AuraRemoved" then
-        add("Выберите вместо 21562 ID своего эффекта и дождитесь снятия в Play. SourceGuid обозначает наложившего, DestGuid — получателя. GUID — уникальный код персонажа. AND пропускает совпадение только при известном SpellID. По yes ищите код получателя в Log. Для своего индикатора добавьте проверку DestGuidAvailable и сравнение DestGuid с нужным кодом через Equal.String перед UI.Visible(false).")
+        add("Выберите вместо 21562 ID своего эффекта и дождитесь снятия в Play. SourceGuid обозначает наложившего, DestGuid — получателя. GUID — уникальный код персонажа. AND пропускает совпадение только при известном SpellID. Второй AND проверяет DestGuidAvailable. По yes ищите код получателя в Log. Для своего индикатора добавьте сравнение DestGuid с нужным кодом через Equal.String перед UI.Visible(false).")
     elseif key=="Map.Upsert" then
         add("Создайте тип Игрок с Damage (Number, 0), Name (String, Аня) и Active (Boolean, true). Данные — Map<String,Игрок>, Входvalue — Игрок. После Start проверьте через Map.Count и Log.Number на next, что строка одна.")
     elseif key=="Chat.PreviewList" or key=="Chat.Preview" then
-        add("Назначьте Click обычной кнопке. Для списка добавьте строку Лис через List.Append по Start. В Play нажмите кнопку и проверьте текст Лис в окне LOCAL. Пустой список даст сообщение об отсутствии данных. Закройте окно.")
+        add("Назначьте Click обычной кнопке. В новой статистике выбран CURRENT. Для проверки без отправки выберите LOCAL. Для списка добавьте строку Лис через List.Append по Start. В Play нажмите кнопку и проверьте текст Лис в окне LOCAL. Пустой список даст сообщение об отсутствии данных. Закройте окно.")
     end
     add("Перейдите в Play. "..(d.evaluate and "Start запишет вычисленный результат в переменную Итог." or d.subscribe and "Вызовите событие и проверьте строку Log." or "Проследите выполнение от входа enter.").." Откройте /wuis graphs и выберите ID Behavior. Exec передаёт управление. false и 0 — значения. При available или …Available = false данные неизвестны, проверьте флаг через Branch.")
+    if d.outputs.Subevent then add("Источник — журнал боя. Срабатывание зависит от сообщений клиента. При отсутствии данных не читайте связанный выход.") end
     if d.subscribe then add("События поступают только во время активности. При переполнении очереди возможны пропуски. Ищите INCOMPLETE в диагностике.") end
     if key=="Variable.Changed" then
         local wire=v.g.edges[2]
@@ -206,7 +251,9 @@ local function card(p,entry)
     end
     if key=="Click" then
         add("ЛКМ даёт LeftButton. Сравните mouse через Equal.String с этой строкой и подайте результат на Branch.condition. По yes запишите object в переменную Источник типа ObjectRef. Для ПКМ получите RightButton и ветвь no.")
-        add(diagram(H.Click()))
+        local practical=H.Click()
+        add(diagram(practical))
+        instructions(practical,add)
     end
     local related={}
     for _,n in ipairs(v.g.nodes) do
@@ -214,6 +261,9 @@ local function card(p,entry)
     end
     local recipes={Map="damage",List="damage",Chat="report",Variable="counter",UI="view",Group="reset",
         Components="color",Record="state",["Game Data"]="ready",Events="debug"}
+    if d.category=="Chat" then add(link("sharing")) end
+    if d.category=="Debug" then add(link("debug")) end
+    if d.category=="Events" and d.outputs.Subevent then add(link("damage")) end
     add(link(key=="Click" and "counter" or recipes[d.category] or "graph"))
     return blocks
 end
