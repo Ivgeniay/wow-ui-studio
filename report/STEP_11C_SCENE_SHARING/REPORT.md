@@ -1,8 +1,8 @@
 # STEP 11C · WoW UI Studio 0.11.2
 
-[Полный ZIP](../../artifacts/WoWUIStudio-0.11.2.zip) · [Игровая приёмка](ACCEPTANCE.md) · [Тесты](TESTS.md) · [Git](GIT.md) · [Задание](../../tasks/STEP_11C_SCENE_SHARING.md)
+[Полный ZIP](../../artifacts/history/WoWUIStudio-0.11.2.zip) · [Игровая приёмка](ACCEPTANCE.md) · [Тесты](TESTS.md) · [Git](GIT.md) · [Задание](../../tasks/STEP_11C_SCENE_SHARING.md)
 
-Подготовлена одна сборка для русского Lasthavens Web, WotLK 3.3.5a 12340, Interface 30300. Прежняя схема проекта 7 и база 1 сохранены. Локальные тесты пройдены. Игровая проверка 0.11.2 ожидается. Слияние в main и STEP 12 не выполнялись.
+Подготовлена одна сборка для русского Lasthavens Web, WotLK 3.3.5a 12340, Interface 30300. Прежняя схема проекта 7 и база 1 сохранены. Локальные тесты пройдены. Позднее оператор [функционально принял 0.11.2](ACCEPTANCE.md) без детализации отдельных проверок. Слияние в main и STEP 12 не выполнялись.
 
 ## A · Справка
 
