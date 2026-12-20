@@ -473,6 +473,7 @@ lua tests/delete.lua
 lua tests/dialogs.lua
 lua tests/ui.lua
 lua tests/chat.lua
+lua tests/current.lua
 lua tests/report.lua
 lua tests/shapes.lua
 lua tests/signals.lua

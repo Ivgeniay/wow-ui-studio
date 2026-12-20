@@ -283,7 +283,7 @@ Bar → «Создать шаблон из ветки» → введите на�
 | 116 | Variable.Get | var = Report | 116.value → 117.source<br>116.value → 119.value |
 | 117 | List.Count | kind = `List<String>` | 117.value → 118.a |
 | 118 | Greater |  | 118.value → 115.condition |
-| 119 | Chat.PreviewList | channel = «LOCAL» |  |
+| 119 | Chat.PreviewList | channel = «CURRENT» |  |
 | 120 | String | value = «Нет данных» | 120.value → 121.value |
 | 121 | Chat.Preview | channel = «LOCAL» |  |
 

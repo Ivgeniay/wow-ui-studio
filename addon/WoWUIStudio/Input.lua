@@ -80,14 +80,27 @@ B.define("Button", {
             if self.callback == callback then self.callback = nil end
         end
     end
+    local down
     function button:start(f)
+        if not ctx.secure then
+            f:SetScript("OnMouseDown",function(_,mouse)
+                down={mouse=mouse,route=w.Chat.Capture()}
+            end)
+            f:SetScript("OnHide",function() down=nil end)
+        end
         f:SetScript(script,function(_, mouse)
+            local snapshot=down
+            down=nil
             if not w.Runtime.Hidden(ctx.sceneId) and self.callback and ((mouse=="LeftButton" and p.left) or (mouse=="RightButton" and p.right)) then
-                self.callback(ctx.owner.id, mouse)
+                self.callback(ctx.owner.id, mouse,snapshot and snapshot.mouse==mouse and snapshot.route)
             end
         end)
     end
-    function button:stop(f) f:SetScript(script,nil) end
+    function button:stop(f)
+        down=nil
+        if not ctx.secure then f:SetScript("OnMouseDown",nil) f:SetScript("OnHide",nil) end
+        f:SetScript(script,nil)
+    end
     return button
 end)
 

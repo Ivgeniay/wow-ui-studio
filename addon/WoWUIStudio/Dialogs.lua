@@ -77,11 +77,25 @@ local function preview(q,action)
         hide()
         render()
     end
-    if audience and audience~=chat.Audience(q.channel) then q.invalid=true end
+    local current=q.channel=="CURRENT"
+    local route=q.route
+    local label=current and route and route.label or q.channel
+    local function verify()
+        if current then return chat.Verify(route,q.manual) end
+        return audience and audience==chat.Audience(q.channel)
+    end
+    if audience and not verify() then q.invalid=true end
     local localOnly=q.channel=="LOCAL"
     local status=q.invalid and "Состав изменился • откройте заново"
         or not localOnly and not audience and "Канал недоступен • откройте заново"
-    window.title:SetText(q.channel.." • "..page.."/"..math.max(1,#q.pages).." • "..(text and #text or 0).." байт"..
+    local confirm
+    if current then
+        local ok,reason,manual=verify()
+        status,confirm=reason,manual
+        if q.invalid then status,confirm="Обновите адрес",false end
+        if ok and q.manual then label=label.." • вручную" end
+    end
+    window.title:SetText(label.." • "..page.."/"..math.max(1,#q.pages).." • "..(text and #text or 0).." байт"..
         (status and "\n"..status or ""))
     window.body:SetText(text or q.status)
     action(2,nil)
@@ -92,6 +106,26 @@ local function preview(q,action)
         window.title:SetText("Текст не помещается • сократите сообщение")
         return
     end
+    if current then
+        action(2,confirm and "Подтв. адрес" or "Обновить адрес",function()
+            q.invalid=nil
+            if confirm then
+                q.manual=chat.Verify(route,true) and true or nil
+            else
+                q.route=chat.Capture()
+                q.manual=nil
+            end
+            refresh()
+        end)
+        if status then
+            action(3,"Только LOCAL",function() q.channel,q.route="LOCAL",nil refresh() end)
+            return
+        end
+        if window.title.IsTruncated and window.title:IsTruncated() then
+            window.title:SetText("Адрес не помещается • отправка закрыта")
+            return
+        end
+    end
     if localOnly or status then
         if page<#q.pages then action(2,"Далее",function() q.page=page+1 refresh() end) end
         return
@@ -101,7 +135,7 @@ local function preview(q,action)
         window:RegisterEvent(event)
     end
     window:SetScript("OnEvent",function()
-        if chat.Audience(q.channel)~=audience then
+        if not verify() then
             q.invalid=true
             if not InCombatLockdown() then refresh() end
         end
@@ -117,8 +151,8 @@ local function preview(q,action)
         if send:GetScript("OnMouseUp")~=transmit then return end
         if mouse~="LeftButton" or button~=send or shown~=q or page~=q.page or q.invalid
             or InCombatLockdown() or w.Editor.open or not send:IsVisible() or not MouseIsOver(send) then return end
-        if chat.Audience(q.channel)~=audience then
-            q.invalid=true
+        if not verify() then
+            q.invalid=not current or nil
             refresh()
             return notice("Адресаты изменились • нужен новый просмотр")
         end
@@ -127,7 +161,7 @@ local function preview(q,action)
         lastAttempt=now
         q.page=page+1
         chat.attempts=chat.attempts+1
-        local ok,result=pcall(SendChatMessage,text,q.channel)
+        local ok,result=pcall(SendChatMessage,text,current and route.channel or q.channel,nil,current and route.target or nil)
         if not ok or result==false then
             finish(q,"cancelled")
             return notice("Ошибка отправки • проверьте канал и права")
@@ -168,7 +202,9 @@ render=function()
     window:Show()
 end
 function D.Event(event)
-    if event=="PLAYER_REGEN_DISABLED" then hide()
+    if event=="PLAYER_REGEN_DISABLED" then
+        for _,q in ipairs(queue) do if q.channel=="CURRENT" then q.route,q.manual=nil,nil end end
+        hide()
     elseif event=="PLAYER_REGEN_ENABLED" then render() end
 end
 function D.Release(activation)

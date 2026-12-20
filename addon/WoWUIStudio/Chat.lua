@@ -68,6 +68,67 @@ function C.Audience(channel)
     local ok,result=pcall(membership,channel)
     if ok then return result end
 end
+-- Only destination metadata from the focused 3.3.5 edit box. Never fall
+-- back to LAST_ACTIVE_CHAT_EDIT_BOX, stickyType, incoming chat or draft text.
+local function clean(s)
+    assert(type(s)=="string" and s:find("%S") and not s:find("[|%c]") and #s<=96)
+    return s
+end
+local function resolve(channel,target)
+    assert(type(SendChatMessage)=="function")
+    local audience,label
+    if channel=="PARTY" or channel=="RAID" then
+        audience=membership(channel)
+        label=channel.." • "..(select(2,audience:gsub(",",""))+1).." уч."
+    elseif channel=="GUILD" then
+        assert(IsInGuild())
+        audience=clean(GetGuildInfo("player"))
+        label=channel.." • "..audience
+    elseif channel=="CHANNEL" then
+        local number=tonumber(target)
+        assert(number and number>0 and number%1==0)
+        local id,name,instance=GetChannelName(number)
+        assert(id==number)
+        target=number
+        label=channel.." "..number.." • "..clean(name)
+        audience=label.."#"..tostring(instance)
+    elseif channel=="WHISPER" then
+        assert(not clean(target):find("%s"))
+        audience=target
+        label=channel.." • "..target
+    elseif channel=="SAY" then
+        audience="SAY"
+        label="SAY • рядом"
+    else error("Нет маршрута") end
+    return {channel=channel,target=target,audience=audience,label=label}
+end
+local function active()
+    local box=ChatEdit_GetActiveWindow()
+    if not box then return nil,"closed" end
+    if not box:IsVisible() or not box:HasFocus() then return nil,"closed" end
+    local channel=box:GetAttribute("chatType")
+    local target
+    if channel=="CHANNEL" then target=box:GetAttribute("channelTarget")
+    elseif channel=="WHISPER" then target=box:GetAttribute("tellTarget") end
+    return resolve(channel,target)
+end
+function C.Capture()
+    local ok,r,status=pcall(active)
+    if ok then return r,status end
+    return nil,"unknown"
+end
+function C.Verify(r,manual)
+    if not r then return nil,"Нет адреса ввода" end
+    local ok,latest=pcall(resolve,r.channel,r.target)
+    if not ok or latest.audience~=r.audience then return nil,"Адресаты недоступны или изменились" end
+    local current,status=C.Capture()
+    if status=="closed" then
+        if manual then return true end
+        return nil,"Ввод закрыт • подтвердите адрес",true
+    end
+    if current and r.channel==current.channel and r.target==current.target and r.audience==current.audience then return true end
+    return nil,"Адрес изменился или недоступен"
+end
 local function prepare(ctx,get,p)
     assert(ctx.root=="Click","Preview • только Click")
     local channel=p.c.channel
@@ -76,11 +137,11 @@ local function prepare(ctx,get,p)
     if not ok then message=tostring(list) list={}
     elseif #list==0 then message="Нет данных для публикации" end
     request({activation=ctx.activation,preview=true,key="preview",channel=channel,
-        audience=C.Audience(channel),pages=list,page=1,status=message})
+        route=channel=="CURRENT" and ctx.route or nil,audience=C.Audience(channel),pages=list,page=1,status=message})
 end
 for _,kind in ipairs({"String","List<String>"}) do
     G.Register(kind=="String" and "Chat.Preview" or "Chat.PreviewList",{category="Chat",clickOnly=true,
-        fields={channel={type="String",default="LOCAL",choices={"LOCAL","PARTY","RAID"}}},
+        fields={channel={type="String",default="LOCAL",choices={"LOCAL","PARTY","RAID","CURRENT"}}},
         resolve=function(d) d.inputs={enter="Exec",value=kind} end,run=prepare})
 end
 G.Register("List.Take",{category="List",fields={kind={type="String"},count={type="Number",default=3}},

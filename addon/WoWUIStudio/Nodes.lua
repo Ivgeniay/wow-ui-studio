@@ -122,8 +122,8 @@ local function subscribeClick(p,emit)
     local hub=hubs[id]
     if not hub then
         hub={}
-        hub.stop=assert(w.Runtime.SubscribeClick(id,function(object,mouse)
-            for _,send in ipairs(hub) do send({object=object,mouse=mouse}) end
+        hub.stop=assert(w.Runtime.SubscribeClick(id,function(object,mouse,route)
+            for _,send in ipairs(hub) do send({object=object,mouse=mouse},route) end
         end))
         hubs[id]=hub
     end

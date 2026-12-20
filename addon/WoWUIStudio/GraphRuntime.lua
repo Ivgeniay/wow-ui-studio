@@ -73,7 +73,7 @@ local function invoke(i,event)
             error("budget / depth",0)
         end
     end
-    local ctx={activation=i.activation,root=event.node.d.key,log=function(s) trace(i,i.node.." Log "..s) end}
+    local ctx={route=event.route,activation=i.activation,root=event.node.d.key,log=function(s) trace(i,i.node.." Log "..s) end}
     function ctx.work(units)
         i.work=i.work+units
         assert(i.work<=16384,"collection budget")
@@ -199,7 +199,7 @@ end
 local function dropped(i,key)
     i.drops[key]=(i.drops[key] or 0)+1
 end
-local function enqueue(i,p,payload)
+local function enqueue(i,p,payload,route)
     if i.retired then return end
     if i.muted then return dropped(i,p.d.key) end
     local latest=p.d.latest
@@ -218,7 +218,7 @@ local function enqueue(i,p,payload)
         return failure(i,p.id.." queue overflow")
     end
     if #ready==0 and #delayed==0 and not i.running then frame:SetScript("OnUpdate",drain) end
-    local e={node=p,payload=payload}
+    local e={node=p,payload=payload,route=route}
     if latest then
         e.instance,e.chain=i,cascade
         i.latest[p]=e
@@ -376,7 +376,7 @@ local function start(idx,obj,i)
     for _,first in ipairs({true,false}) do
         for _,p in ipairs(plan.events) do
             if (not not p.d.initial)==first then
-                local stop=p.d.subscribe(p,function(payload) enqueue(i,p,payload) end,i.activation)
+                local stop=p.d.subscribe(p,function(payload,route) enqueue(i,p,payload,route) end,i.activation)
                 if stop then table.insert(i.cleanup,stop) end
             end
         end
