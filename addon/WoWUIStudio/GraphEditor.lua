@@ -129,7 +129,7 @@ local function chooseNode(v)
                     if not v.family then paths[family]=true return end
                     if v.family~=family then return end
                 end
-                list[#list+1]={title=caption,sig=sig,key=key,config=config,link=link}
+                list[#list+1]={title=caption,sig=d.section.." / "..family.." • "..d.localized.." • "..sig,key=key,config=config,link=link}
             end
             local a=v.link
             if not a then offer(nil,title)
@@ -169,7 +169,7 @@ end
 local function inspect(v,n,d)
     line(side,n.type.." • "..n.id.." v"..tostring(n.version))
     if d and d.version==n.version then
-        line(side,d.hint)
+        line(side,d.manual and d.manual.description or d.hint)
         E.section(side,"Параметры")
         if d.category=="List" then line(side,"Индексы с 1 • ForEach до 64") end
         if d.fields.var or d.fields.kind then
@@ -189,9 +189,9 @@ local function inspect(v,n,d)
         for _,k in ipairs(keys(d.fields)) do
             local f,value=d.fields[k],n.config[k]
             local function change(x)
-                    if type(x)~="table" and x==value then return true end
-                    return mutate(G.Configure,n.id,{[k]=x})
-                end
+                if type(x)~="table" and x==value then return true end
+                return mutate(G.Configure,n.id,{[k]=x})
+            end
             if k=="kind" or k=="var" or k=="field" then
                 -- Stable references are edited as one signature above.
             elseif f.component then
@@ -262,6 +262,9 @@ local function inspect(v,n,d)
 end
 redraw=function()
     local v=E.graph
+    local offset=side.scroll:GetVerticalScroll()
+    local same=v.lastSelection==v.selection and v.lastMenu==v.menu
+    v.lastSelection,v.lastMenu=v.selection,v.menu
     E.blur()
     E.resetPanel(side)
     v.notice=nil
@@ -319,7 +322,7 @@ redraw=function()
     end
     side:SetHeight(side.y+6)
     side.scroll:UpdateScrollChildRect()
-    side.scroll:SetVerticalScroll(0)
+    side.scroll:SetVerticalScroll(same and math.min(offset,side.scroll:GetVerticalScrollRange()) or 0)
     paint()
 end
 
@@ -373,7 +376,8 @@ local function move(v)
     elseif d.rect then
         d.right,d.bottom=x,y
         local l,t=math.min(d.x,x),math.min(d.y,y)
-        v.marquee=v.marquee or canvas:CreateTexture(nil,"OVERLAY")
+        canvas.marquee=canvas.marquee or canvas:CreateTexture(nil,"OVERLAY")
+        v.marquee=canvas.marquee
         local m=v.marquee
         m:ClearAllPoints()
         m:SetPoint("TOPLEFT",canvas,"TOPLEFT",l,-t)
@@ -518,9 +522,17 @@ function E.graphSnapshot(id)
         button(f,190,126,"Все",function() E.graphSnapshot() end)
         button(f,320,120,"Закрыть",function() f:Hide() end)
         f.page=button(f,444,180,"")
+        f.y=411
+        f.watch=button(f,5,620,"",function()
+            if f.id then
+                if w.GraphRuntime.Observed(f.id) then w.GraphRuntime.Watch(nil)
+                else w.GraphRuntime.Watch(f.id) end
+                E.graphSnapshot(f.id)
+            end
+        end)
         f.rows={}
         for i=1,14 do
-            f.y=i*29+6
+            f.y=i*26+6
             f.rows[i]=button(f,5,620,"")
         end
         for _,b in ipairs(f.pools.Button) do b:SetScript("OnMouseDown",nil) end
@@ -538,6 +550,10 @@ function E.graphSnapshot(id)
         end
     end
     monitor.id,monitor.lines=id,{}
+    if id and w.GraphRuntime.Inspect(id) then
+        monitor.watch.text:SetText(w.GraphRuntime.Observed(id) and "Остановить наблюдение" or "Наблюдать порты • затем Обновить")
+        monitor.watch:Show()
+    else monitor.watch:Hide() end
     for s in report:gmatch("[^\n]+") do table.insert(monitor.lines,s) end
     monitor.showRows(0)
     monitor:Show()
@@ -557,7 +573,7 @@ function E.showDependency(r)
         return message(r.label)
     end
     local n=G.Find(v.g,r.node)
-    v.selection=n.id
+    v.selection,v.selected=n.id,{[n.id]=true}
     v.view={x=20-n.position.x,y=20-n.position.y,zoom=1}
     redraw()
     message(r.label)

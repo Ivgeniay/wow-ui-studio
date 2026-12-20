@@ -191,7 +191,7 @@ local function draw(output,failed)
             v:SetTexture(1,1,1,1)
             if v.SetTexCoord then v:SetTexCoord(0,1,0,1) end
         end
-        v:SetVertexColor(unpack(a.border and p.strokeColor or output.color))
+        v:SetVertexColor(unpack(a.border and (output.strokeColor or p.strokeColor) or output.color))
         v:Show()
     end
 end
@@ -350,6 +350,15 @@ function S.report(id)
 end
 B.define("Shape",fields(true),create)
 B.define("Mask",fields(false),create)
-B.bind("Shape","fillColor",function(out,p,d)
+B.bind("Shape","fillColor strokeColor",function(out,p,d)
     if d.fillColor then tint(out,p.fillColor) end
+    if d.strokeColor then
+        out.strokeColor=p.strokeColor
+        local group=out.group
+        if group and group.parts then
+            for i=1,group.used do
+                if group.parts[i].border then group[i]:SetVertexColor(unpack(out.strokeColor)) end
+            end
+        end
+    end
 end)

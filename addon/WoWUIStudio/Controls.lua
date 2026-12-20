@@ -100,7 +100,7 @@ local function selectField(p,title,list,value,set)
     if wrap then p.y=p.y+26 end
     b=E.valueButton(p,wrap and 9 or 129,wrap and 312 or 192,label,function() options(b,list,value,set) end)
     b.tip=title.." • "..label.."  >"
-    b.layoutSelector=E.renderLayout
+    b.layoutSelector=E.renderLayout or E.component=="Shape" or E.component=="Mask"
     p.y=p.y+28
 end
 E.selectField=selectField

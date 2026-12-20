@@ -138,3 +138,18 @@ function H.Fragment(full,first,last,positions)
     return v
 end
 H.document=document
+function H.Alternatives()
+    local v=document()
+    v.g.groups={}
+    for i,name in ipairs({"A","B"}) do
+        local y=(i-1)*222+42
+        local start=v.add("Start",nil,12,y)
+        local text=v.add("String",{value=i==1 and "Первый" or "Второй"},12,y+78)
+        local write=v.add("Set.Text.text",nil,272,y+22)
+        v.link(start,"exec",write,"enter")
+        v.link(text,"value",write,"value")
+        v.g.groups[i]={id=name,name=name,enabled=i==2,members={start,text,write}}
+    end
+    v.wide,v.tall=v.wide+12,v.tall+12
+    return v
+end

@@ -48,6 +48,7 @@ article("Визуальное программирование","state","Пер�
     "Коллекция содержит до 512 элементов. List начинается с 1. В ForEach обрабатывайте до 64 элементов, используйте item только в body. События журнала обрабатываются в порядке поступления внутри Behavior. Уведомления состояния могут объединяться.",link("Map.Upsert"),link("damage"))
 article("Визуальное программирование","groups","Отключение группы",
     "Режим → Рамка. Выделите ветвь A с Start, String и Set.Text.text, выберите Группы, задайте имя A и объедините. Снимите флаг на рамке. Создайте такую же ветвь B со строкой «Второй» и тем же target.",
+    {groups=true},
     "В Play только B запишет «Второй». В Edit выключите B, затем включите A. При одновременной записи из разных групп включение отклоняется. Для перемещения выберите группу и тяните заголовок узла.",
     "Отключённый участок останавливает Exec на границе. Если выключить только String, у активного Set.Text.text пропадёт обязательный value. Найдите порт в «Подробнее». Подключите другой источник или верните String. При наличии явного значения входа используется оно.",
     "Команда «Разгруппировать» сохраняет узлы и провода. Удаление выделения требует подтверждения.",link("Set.Text.text"))
@@ -60,6 +61,7 @@ article("Рецепты","ready","Готовность способности",
     "У Texture задайте Spell ID изученной способности. В графе Watch.Spell.Cooldown.Ready задайте тот же spellId. Соедините exec с Set.Texture.color.enter. value → BooleanColor.value, yes белый, no серый. Выход value → Set.Texture.color.value. При недоступности включите useFallback и задайте false. Индикатор серый до готовности.",link("Watch.Spell.Cooldown.Ready"))
 article("Рецепты","damage","Почему список урона обновляется",
     "В Edit откройте /wuis statsdemo create, затем Проект → Графы → View / Урон. В Events + Report событие On.Damage проходит проверки SourceIsGroupMemberAvailable, SourceIsGroupMember и AmountAvailable. Для положительного Amount сумма игрока обновляется через Map.Upsert по GUID.",
+    "Чтобы проследить сумму, подайте Variable.Get(Statistics).value на Map.Get.source и On.Damage.SourceGuid на key. Map.Get.value → Record.GetField(Damage).record. Подайте это число и Amount в Add.a и b. В цепочке Record.WithField заполните GUID, имя и Damage результатом Add. Последнюю запись подайте на Map.Upsert.value, SourceGuid на key. В enter ведёт проверенная ветвь события.",
     "В View первый Start заполняет список. Далее Variable.Changed(Statistics) обновляет его при изменении карты. Оба exec входят в один Variable.Set(Rows1).enter.",
     {damage=1},
     "У той же записи вход value получает результат фильтра Damage > 0 и сортировки по Damage с descending = true. Вход compare подключён к Number 0.",
@@ -140,6 +142,11 @@ end
 function H.blocks(entry)
     local p=assert(pages[entry.id])
     if p.category then return card(p,entry) end
+    if p.id=="groups" then
+        local result={}
+        for i,b in ipairs(p.blocks) do result[i]=type(b)=="table" and b.groups and diagram(H.Alternatives()) or b end
+        return result
+    end
     if p.id~="damage" then return p.blocks end
     local v=H.Damage()
     local blocks={}

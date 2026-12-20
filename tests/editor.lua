@@ -368,6 +368,12 @@ do
         mouse(f.handle,"Up")
     end
     assert(P.Revision()==rev+1 and f.dimension.Text=="151 x 118")
+    local w0,h0,s0=vw,vh,scale
+    vw,vh,scale=520,320,.65
+    assert(w.Help.Open("damage"))
+    assert(w.Help.root.Width*w.Help.root.Scale<=vw and w.Help.root.Height*w.Help.root.Scale<=vh)
+    w.Help.Close()
+    vw,vh,scale=w0,h0,s0
     assert(P.SetComponentProperties(cid,saved))
     E.cycleOutlines() E.cycleOutlines() E.loadWorkspace() E.canvas()
     assert(E.outlines==3 and not f.dimension.shown and f.mouse)
@@ -607,10 +613,12 @@ local before=P.Revision()
 E.escape.scripts.OnHide()
 assert(not E.drag and P.Revision()==before)
 mouse(target(root),"Down")
+assert(w.Command("help"))
 mock.combat(true)
 combat=true
 assert(not P.MoveObject(child,scene,"root"))
 E.event("PLAYER_REGEN_DISABLED")
+assert(not w.Help.root.shown and not w.Command("help"))
 assert(not E.open and not E.drag and E.pending and not E.toggle() and not P.Rename(root,"bad"))
 assert(not next(mock.overrides()))
 mock.combat(false)

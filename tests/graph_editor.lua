@@ -135,6 +135,7 @@ do
     assert(P.Revision()==rev)
     local function manual()
         assert(w.Command("help"))
+        help.Open("groups")
         help.Open("Click")
         local v=help.regions[1].v
         assert(v and #v.g.nodes==1 and v.pins["demo-1>mouse"])

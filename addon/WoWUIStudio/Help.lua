@@ -261,7 +261,7 @@ function H.Close(cancel)
     local saved=mark
     mark=nil
     root:Hide()
-    if not cancel and E.open and not InCombatLockdown() then E.restoreBookmark(saved) end
+    if saved and saved.graph==E.graph and saved.revision==E.rev and not cancel and E.open and not InCombatLockdown() then E.restoreBookmark(saved) end
 end
 local function grip(mode)
     local f=CreateFrame("Frame",nil,root)
@@ -322,7 +322,7 @@ local function setup()
         if current then remember() end
         stop()
         release()
-        if mark and E.open and not InCombatLockdown() then E.restoreBookmark(mark) end
+        if mark and mark.graph==E.graph and mark.revision==E.rev and E.open and not InCombatLockdown() then E.restoreBookmark(mark) end
         mark=nil
     end)
     table.insert(UISpecialFrames,"WUISManual")
@@ -333,6 +333,7 @@ function H.Open(id,n,g)
     if not root then setup() end
     if not root:IsShown() then
         mark=E.bookmark()
+        if mark then mark.revision,mark.graph=E.rev,E.graph end
         if mark then E.hiding=true mark.box:ClearFocus() E.hiding=nil end
         local saved=type(WoWUIStudioDB)=="table" and WoWUIStudioDB.editorWorkspace
         local h=type(saved)=="table" and saved.help

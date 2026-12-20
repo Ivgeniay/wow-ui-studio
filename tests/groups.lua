@@ -55,3 +55,27 @@ assert(mock.boot())
 doc=WoWUIStudio.Project.Get().graphs[id]
 assert(doc.groups[2].id==b and not doc.groups[2].enabled and #doc.edges==4)
 print("Groups A/B/A x10, frames, reload",warm)
+
+-- Both paths are structurally valid, the disabled branch consumes no
+-- subscription. The remaining effect reads its explicit literal.
+local G=WoWUIStudio.Graph
+local nodes={{"Start"},{"String",{value="старое"}},{"Dialog.Confirm",{message="Резерв"}},{"Click"},{"Log.String"}}
+local g={id="test",nodes={},groups={{id="a",members={"2","4"},enabled=false}},edges={}}
+for i,s in ipairs(nodes) do
+    g.nodes[i]={id=tostring(i),type=s[1],version=1,config=G.Config(G.defs[s[1]],s[2])}
+end
+local function wire(a,k,b,input)
+    g.edges[#g.edges+1]={id="e"..#g.edges,from=tostring(a),out=k,to=tostring(b),input=input}
+end
+wire(1,"exec",3,"enter")
+wire(2,"value",3,"message")
+wire(4,"exec",5,"enter")
+wire(4,"mouse",5,"value")
+local plan=assert(G.Compile(g))
+assert(#plan.events==1 and #plan.list==2 and not plan.byId["5"])
+assert(not plan.byId["3"].data.message and plan.byId["3"].c.message=="Резерв")
+for i=6,129 do
+    g.nodes[i]={id=tostring(i),type="Number",version=1,config={value=1}}
+    table.insert(g.groups[1].members,tostring(i))
+end
+assert(not G.Compile(g))

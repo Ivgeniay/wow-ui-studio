@@ -14,8 +14,11 @@ local watch
 function A.Watch(id)
     watch=id and {id=id,ports={},order={}} or nil
 end
-function A.Observed(id)
-    if watch and watch.id==id then return w.Model.copy(watch) end
+function A.Observed(id,version)
+    if watch and watch.id==id then
+        if version and watch.version~=version then return {id=id,ports={}} end
+        return w.Model.copy(watch)
+    end
 end
 local function sample(i,p,direction,key,value,status)
     local name=p.id..direction..key
@@ -23,8 +26,20 @@ local function sample(i,p,direction,key,value,status)
         if #watch.order>=128 then watch.ports[table.remove(watch.order,1)]=nil end
         table.insert(watch.order,name)
     end
-    local text=value==nil and (status or "нет данных") or type(value)=="table" and
-        (G.types[(direction==">" and p.d.outputs or p.d.inputs)[key]] and B.Describe(value) or "коллекция / запись") or tostring(value)
+    local text
+    if value==nil then text=status or "нет данных"
+    elseif type(value)=="table" then
+        local kind=(direction==">" and p.d.outputs or p.d.inputs)[key]
+        if G.types[kind] then text=B.Describe(value)
+        else
+            local fields={}
+            for k,x in pairs(value) do
+                if #fields==4 then fields[5]="…" break end
+                fields[#fields+1]=tostring(k).."="..(type(x)=="table" and "{…}" or tostring(x))
+            end
+            text=kind.." {"..table.concat(fields,", ").."}"
+        end
+    else text=tostring(value) end
     watch.ports[name]="#"..i.calls.." "..text
 end
 local function trace(i,message)
@@ -43,7 +58,7 @@ local function invoke(i,event)
     local observing=watch and watch.id==i.id
     if observing then
         if watch.activation~=i.activation then
-            watch.ports,watch.order,watch.activation,watch.error={},{},i.activation,nil
+            watch.ports,watch.order,watch.activation,watch.error,watch.version={},{},i.activation,nil,i.version
         end
         for key,t in pairs(event.node.d.outputs) do
             if t=="Exec" then sample(i,event.node,">",key,"Exec")

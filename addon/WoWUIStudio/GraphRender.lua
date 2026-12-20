@@ -22,6 +22,7 @@ local function segment(v,x,y,x2,y2,t)
     f:SetWidth(math.max(size,right-left))
     f:SetHeight(math.max(size,bottom-top))
     local rgb=colors[t] or {.8,.8,.8}
+    if v.readOnly and f.SetAlpha then f:SetAlpha(1) end
     f:SetTexture(rgb[1],rgb[2],rgb[3],alpha)
     f:Show()
 end
@@ -66,6 +67,7 @@ local function card(v,n,x,y,z,index,inputs,outputs)
     if not f then
         f=CreateFrame("Frame",nil,canvas)
         f.pools={}
+        f:SetFrameLevel(canvas:GetFrameLevel()+4)
         f:SetWidth(200)
         nodes[index]=f
     end
@@ -86,6 +88,7 @@ local function card(v,n,x,y,z,index,inputs,outputs)
     if f.SetAlpha then f:SetAlpha(group and not group.enabled and .48 or 1) end
     if d and d.category=="Constants" then
         title=title.." • "..w.Bindings.Describe(n.config.value)
+        if n.type=="SpellID" and GetSpellInfo then title=title.." "..(GetSpellInfo(n.config.value) or "") end
     end
     if d and d.variable then title=title.." • "..d.variable.name
     elseif d and d.fields.field and d.resolve and d.version==n.version then
@@ -130,6 +133,7 @@ return function(v)
         if not f then
             f=CreateFrame("Frame",nil,canvas)
             f.pools={}
+            f:SetFrameLevel(canvas:GetFrameLevel()+1)
             frames[i]=f
         end
         E.resetPanel(f)
@@ -139,7 +143,9 @@ return function(v)
         f:SetHeight((b-t)*z+43)
         E.tint(f,.2,.3,.39,.45)
         f.y=2
-        button(f,3,math.max(1,f:GetWidth()-6),(group.enabled and "[x] " or "Отключена • ")..group.name,function() v.toggle(group.id) end)
+        local toggle
+        if not v.readOnly then toggle=function() v.toggle(group.id) end end
+        button(f,3,math.max(1,f:GetWidth()-6),(group.enabled and "[x] " or "Отключена • ")..group.name,toggle)
         f:Show()
     end
     for i=#(v.g.groups or {})+1,#frames do frames[i]:Hide() end
@@ -181,7 +187,6 @@ return function(v)
         local a,b=pins[e.from..">"..e.out],pins[e.to.."<"..e.input]
         if a and b then
             alpha=(v.members[a.id] and not v.members[a.id].enabled or v.members[b.id] and not v.members[b.id].enabled) and .28 or 1
-            if v.hot and v.hot~=a and v.hot~=b then alpha=.18 end
             if v.readOnly then e.first=used+1 end
             wire(v,a,b)
             if v.readOnly then e.last=used end

@@ -65,6 +65,7 @@ for _,p in ipairs(H.order) do if not p.category then blocks({id=p.id}) end end
 for q,id in pairs({Click="Click",mouse="Click",object="Click",["мышь"]="Click",["Map.Upsert"]="Map.Upsert",
     ["УРОН"]="damage",["прозрачность"]="alpha"}) do assert(H.matches(H.pages[id],q),q) end
 check(H.Click())
+check(H.Alternatives())
 local plan=check(H.Damage())
 local write=plan.list[1]
 assert(write.d.variable.name=="Rows1" and plan.events[1].exec.exec==write and plan.events[2].exec.exec==write)

@@ -151,6 +151,12 @@ assert(R.Relayout())
 function UnitExists() return true end
 local bind={source="Unit.Exists",params={unit="player"},converter=w.Bindings.Default("BooleanColor")}
 bind.converter.yes={.1,.2,.3,.44}
+assert(P.SetBinding(shape,"strokeColor",bind))
+local borders=0
+for i,q in ipairs(f.wuisShapePool.parts) do
+    if q.border then assert(f.wuisShapePool[i].tint[4]==.44) borders=borders+1 end
+end
+assert(borders>0 and P.SetBinding(shape,"strokeColor",nil))
 assert(P.SetBinding(texture,"color",bind))
 assert(pool[1].tint[4]==.44 and P.SetComponentEnabled(mask,false))
 assert(f.wuisTexture.tint[4]==.44 and P.SetComponentEnabled(mask,true))

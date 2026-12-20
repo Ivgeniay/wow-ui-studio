@@ -91,7 +91,8 @@ local function active(g,full)
         end
         return off[id]
     end
-    local doc={id=g.id,variables=g.variables,nodes={},edges={},filtered=true}
+    local doc={id=g.id,variables=g.variables,nodes={},edges={}}
+    for id in pairs(off) do if full.byId[id].d.subscribe then doc.filtered=true end end
     for _,n in ipairs(g.nodes) do if not blocked(n.id) then table.insert(doc.nodes,n) end end
     for _,e in ipairs(g.edges) do
         if not off[e.from] and not off[e.to] then table.insert(doc.edges,e) end
@@ -209,7 +210,7 @@ local function compile(g,draft,project)
                 end
             end
         end
-        if not draft and not (g.filtered and #plan.list==0) then assert(#plan.events>0,"missing event") end
+        if not draft and not g.filtered then assert(#plan.events>0,"missing event") end
     end
     local ok,err=pcall(check)
     if not ok then error(at.." • "..tostring(err),0) end

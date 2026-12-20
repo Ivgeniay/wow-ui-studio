@@ -175,6 +175,7 @@ end
 function E.button(panel,x,width,title,run,selected)
     local f=slot(panel,"Button",x,width,25)
     f.explain=nil
+    if f.band then f.band:Hide() end
     if run then f.glow:Show() else f.glow:Hide() end
     f:SetScript("OnMouseDown",run and function(b)
         if b.window then raise(b) end
@@ -185,7 +186,7 @@ function E.button(panel,x,width,title,run,selected)
     if f.icon then f.icon:Hide() end
     f.run,f.tip,f.layoutSelector=run,title,nil
     f.text:SetText(title)
-    local danger=title:find("^Удалить") or title:find("^Подтвердить") or title=="Разорвать"
+    local danger=title:find("Удалить объект") or title:find("Удалить сцену") or title:find("^Удалить") or title:find("^Подтвердить") or title=="Разорвать"
     f.baseColor=run and danger and {.38,.18,.18} or selected and style.selected or run and style.command or style.panel
     tint(f,unpack(f.baseColor))
     f.text:SetTextColor(unpack((selected or run) and style.text or style.muted))

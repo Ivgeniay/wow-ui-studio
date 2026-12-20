@@ -159,7 +159,8 @@ local function form(p,c)
             input(draft,key,5,316,true)
             p.y=p.y+88
         else
-            button(p,5,121,f.label)
+            local nested=shape and (key=="radius" or #key==2)
+            button(p,nested and 20 or 9,nested and 106 or 117,f.label)
             input(draft,key,129,192,false,f.type=="number")
             p.y=p.y+28
             if key=="spellId" then preview(p,key,v) end
@@ -234,6 +235,7 @@ local function form(p,c)
             line(p,"Применённые значения • "..c.id)
             if shape then
                 line(p,"Фактически • "..method.." · "..count.." частей")
+                if note then line(p,"Причина • "..note) end
                 if method=="Strips" then line(p,"Полосы экспериментальны • без сглаживания") end
                 line(p,"Выбор и клик прямоугольные")
                 if c.type=="Mask" then line(p,"Только Texture • дети не обрезаются") end
@@ -335,7 +337,14 @@ function E.components(p,o)
             E.draft=nil
             E.refresh()
         end)
-        E.tint(head,unpack(E.style.header))
+        head.baseColor=E.style.header
+        E.tint(head,unpack(head.baseColor))
+        head.band=head.band or head:CreateTexture(nil,"BACKGROUND")
+        head.band:ClearAllPoints()
+        head.band:SetPoint("TOPLEFT",head,"TOPLEFT")
+        head.band:SetPoint("BOTTOMRIGHT",p,"TOPRIGHT",-5,-p.y-25)
+        head.band:SetTexture(unpack(E.style.header))
+        head.band:Show()
         if c.type~="Transform" then
             button(p,183,65,c.enabled and "[x] Вкл" or "[ ] Выкл",function()
                 E.change(P.SetComponentEnabled,false,c.id,not c.enabled)

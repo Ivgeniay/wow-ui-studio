@@ -16,7 +16,7 @@ function E.bounds(v,filter)
     for _,n in ipairs(v.g.nodes) do
         if not filter or filter[n.id] then
             local x,y=n.position.x,n.position.y
-            local d=E.signature(v.g,n)
+            local d=v.readOnly and v.defs[n.id] or E.signature(v.g,n)
             local rows=d and math.max(#w.State.Keys(d.inputs),#w.State.Keys(d.outputs)) or 1
             l,t=math.min(l or x,x),math.min(t or y,y)
             r,b=math.max(r or x,x+200),math.max(b or y,y+31+24*rows)
@@ -95,7 +95,7 @@ function E.graphTools(p,v,redraw,mutate,confirm)
 end
 function E.connections(p,v,n,d,redraw,mutate)
     E.section(p,"Связи")
-    local watch=A.Observed(v.behavior)
+    local watch=A.Observed(v.behavior,v.g.generation)
     local function value(port) return watch and watch.ports[port] or "нет данных" end
     for _,edge in ipairs(v.g.edges) do
         if edge.from==n.id or edge.to==n.id then
@@ -114,7 +114,14 @@ function E.connections(p,v,n,d,redraw,mutate)
             redraw()
         end)
     end
-    if watch and watch.error then line(p,watch.error,function() E.details(watch.error) end) end
+    if watch and watch.error then
+        line(p,watch.error,function() E.details(watch.error) end)
+        for _,item in ipairs(v.g.nodes) do
+            if watch.error:find(" "..item.id.." ",1,true) then
+                line(p,"К узлу • "..item.id,function() E.jump(v,item.id,redraw) end)
+            end
+        end
+    end
     if d then
         for _,dir in ipairs({"<",">"}) do
             local ports=dir=="<" and d.inputs or d.outputs
