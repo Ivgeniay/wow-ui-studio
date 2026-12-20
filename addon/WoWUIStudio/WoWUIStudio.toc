@@ -44,6 +44,8 @@ Inspector.lua
 Picker.lua
 Canvas.lua
 StateEditor.lua
+GraphRender.lua
+GraphTools.lua
 GraphEditor.lua
 TemplateEditor.lua
 Catalog.lua

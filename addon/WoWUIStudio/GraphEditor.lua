@@ -4,8 +4,6 @@ local S=w.State
 local line,button=E.line,E.button
 local side,canvas,clip,redraw,paint
 local nodes,segments={},{}
-local colors={Invalid={1,.12,.08},Exec={1,.79,.34},Number={.35,.8,1},String={1,.48,.76},Boolean={.56,.95,.45},
-    Color={.8,.58,1},SpellID={1,.54,.24},AssetID={.35,.95,.84},ObjectRef={.7,.76,.95}}
 local function keys(t)
     local list={}
     for k in pairs(t) do table.insert(list,k) end
@@ -24,7 +22,7 @@ local function open(id,behavior)
     local g=E.data.graphs[id]
     if not g then return E.note("Нет графа") end
     E.blur()
-    E.graph={id=id,behavior=behavior,g=g,view=g.view or {x=0,y=0,zoom=1}}
+    E.graph={selected={},mode=1,id=id,behavior=behavior,g=g,view=g.view or {x=0,y=0,zoom=1}}
     E.arrange()
     E.raise("graph")
     redraw()
@@ -33,6 +31,7 @@ E.openGraph=open
 function E.closeGraph()
     if not E.graph then return end
     E.blur()
+    if E.graph.marquee then E.graph.marquee:Hide() end
     E.graph=nil
     if E.graphContext then E.id,E.graphContext=E.graphContext.id,nil end
     for _,card in ipairs(nodes) do
@@ -51,7 +50,9 @@ local function mutate(fn,...)
     E.idx=w.Model.index(E.data)
     v.g=E.data.graphs[v.id]
     v.menu,v.confirm,v.link,v.notice=nil,nil,nil,nil
-    if fn==G.Add then v.selection=result end
+    if fn==G.Add then v.selection,v.selected=result,{[result]=true} end
+    for key in pairs(v.selected) do if not v.g or not G.Find(v.g,key) then v.selected[key]=nil end end
+    if fn==G.Batch and v.g and not G.Find(v.g,v.selection) then v.selection=nil end
     if fn==G.Remove and not G.Find(v.g,v.selection) then v.selection=nil end
     if not v.g then E.refresh() return end
     redraw()
@@ -95,6 +96,8 @@ end
 local function catalog(x,y,link)
     local v=E.graph
     v.x,v.y=world(v.view,x,y)
+    v.category,v.family=nil,nil
+    E.escape:Show()
     v.menu,v.link,v.query,v.page="catalog",link,"",1
     redraw()
 end
@@ -107,21 +110,43 @@ local function chooseNode(v)
     box:SetScript("OnEnterPressed",search)
     button(side,224,97,"Поиск",search)
     side.y=side.y+28
-    local list={}
+    local list,paths={},{}
+    local function path(group,sub)
+        v.category,v.family,v.page=group,sub,1
+        redraw()
+    end
+    if v.category then line(side,"< Каталог / "..v.category.." / "..(v.family or ""),function() path() end) end
     for key,d in pairs(G.defs) do
         E.options(v.g,d,function(config,label,signature)
             local title=d.category.." / "..key..(label~="" and " • "..label or "")
-            if not title:lower():find(v.query:lower(),1,true) then return end
-            if not v.link then table.insert(list,{title=title,key=key,config=config})
+            local family=key:match("^([^.]+)%.") or "Основные"
+            local sig=E.portSummary(signature)
+            if not E.lower(title.." "..sig.." "..(d.search or d.hint)):find(E.lower(v.query),1,true) then return end
+            local function offer(link,caption)
+                if v.query=="" then
+                    if not v.category then paths[d.category]=true return end
+                    if v.category~=d.category then return end
+                    if not v.family then paths[family]=true return end
+                    if v.family~=family then return end
+                end
+                list[#list+1]={title=caption,sig=sig,key=key,config=config,link=link}
+            end
+            local a=v.link
+            if not a then offer(nil,title)
             else
-                for input,t in pairs(signature.inputs) do
-                    if t==v.link.kind then
-                        table.insert(list,{title=title.." → "..input,key=key,config=config,
-                            link={from=v.link.id,out=v.link.key,input=input}})
+                for port,t in pairs(a.output and signature.inputs or signature.outputs) do
+                    if t==a.kind then
+                        offer(a.output and {from=a.id,out=a.key,input=port} or {to=a.id,input=a.key,out=port},title.." → "..port)
                     end
                 end
             end
         end)
+    end
+    if next(paths) then
+        for _,name in ipairs(keys(paths)) do
+            line(side,name.."  >",function() if v.category then path(v.category,name) else path(name) end end)
+        end
+        return
     end
     if #list==0 then line(side,"Нет вариантов • проверьте Types / Variables") end
     table.sort(list,function(a,b) return a.title<b.title end)
@@ -133,6 +158,7 @@ local function chooseNode(v)
     for i=v.page*16-15,math.min(v.page*16,#list) do
         local item=list[i]
         line(side,item.title,function() mutate(G.Add,item.key,item.config,v.x,v.y,item.link) end)
+        line(side,item.sig)
     end
 end
 local function confirm(v,title,fn)
@@ -144,6 +170,7 @@ local function inspect(v,n,d)
     line(side,n.type.." • "..n.id.." v"..tostring(n.version))
     if d and d.version==n.version then
         line(side,d.hint)
+        E.section(side,"Параметры")
         if d.category=="List" then line(side,"Индексы с 1 • ForEach до 64") end
         if d.fields.var or d.fields.kind then
             local label=n.config.kind and S.Label(E.data,n.config.kind) or ""
@@ -161,7 +188,10 @@ local function inspect(v,n,d)
         end
         for _,k in ipairs(keys(d.fields)) do
             local f,value=d.fields[k],n.config[k]
-            local function change(x) mutate(G.Configure,n.id,{[k]=x}) end
+            local function change(x)
+                    if type(x)~="table" and x==value then return true end
+                    return mutate(G.Configure,n.id,{[k]=x})
+                end
             if k=="kind" or k=="var" or k=="field" then
                 -- Stable references are edited as one signature above.
             elseif f.component then
@@ -192,9 +222,9 @@ local function inspect(v,n,d)
             elseif f.type=="Boolean" then
                 line(side,k.." • "..tostring(value),function() change(not value) end,value)
             elseif f.choices then
-                line(side,k.." • "..value.."  >",function()
-                    for i,a in ipairs(f.choices) do if a==value then return change(f.choices[i%#f.choices+1]) end end
-                end,true)
+                local items={}
+                for _,a in ipairs(f.choices) do table.insert(items,{a,tostring(a)}) end
+                E.selectField(side,k,items,value,change)
             elseif f.type=="AssetID" then
                 line(side,"Asset • "..value,function() E.openTool(nil,nil,change) end,true)
             else
@@ -207,13 +237,20 @@ local function inspect(v,n,d)
                         change(rgba)
                     else
                         local text=boxes[1]:GetText()
-                        change(f.type=="String" and text or tonumber(text) or text)
+                        if not change((f.type=="Number" or f.type=="SpellID") and (tonumber(text) or text) or text) then
+                            boxes[1].border:SetTexture(.95,.3,.2,1)
+                        end
                     end
                 end
                 local count=f.type=="Color" and 4 or 1
                 for i=1,count do
                     boxes[i]=E.box(side,5+60*(i-1),count==4 and 57 or 237,count==4 and value[i] or value)
-                    boxes[i]:SetScript("OnEnterPressed",apply)
+                    if count==1 then
+                        E.simple(boxes[i],apply)
+                        boxes[i]:SetScript("OnTextChanged",function(field,user)
+                            if user then message("Черновик • было "..tostring(value).." • Enter / Esc") end
+                        end)
+                    else boxes[i]:SetScript("OnEnterPressed",apply) end
                 end
                 button(side,246,75,"ОК",apply,true)
                 side.y=side.y+28
@@ -221,11 +258,7 @@ local function inspect(v,n,d)
         end
     end
     confirm(v,"Удалить узел",function() mutate(G.Remove,n.id) end)
-    for _,e in ipairs(v.g.edges) do
-        if e.from==n.id or e.to==n.id then
-            line(side,"× "..e.from.."."..e.out.." → "..e.to.."."..e.input,function() mutate(G.Remove,e.id) end)
-        end
-    end
+    E.connections(side,v,n,d,redraw,mutate)
 end
 redraw=function()
     local v=E.graph
@@ -245,7 +278,16 @@ redraw=function()
     message(v.notice or v.error or "Ready • "..v.g.name)
     if v.error then E.tint(v.status,.5,.15,.13) end
     local n=G.Find(v.g,v.selection)
-    if v.menu=="catalog" then chooseNode(v)
+    if v.error then
+        for _,item in ipairs(v.g.nodes) do
+            if v.error:find(item.id.." ",1,true) then
+                line(side,"К ошибке • "..item.type,function() E.jump(v,item.id,redraw) end)
+                break
+            end
+        end
+    end
+    if E.graphTools(side,v,redraw,mutate,confirm) then
+    elseif v.menu=="catalog" then chooseNode(v)
     elseif v.menu=="declarations" then
         E.declarations(side,v.form,v.g,function()
             v.g=E.data.graphs[v.id]
@@ -271,9 +313,7 @@ redraw=function()
         confirm(v,"Удалить граф",function() mutate(G.Delete) end)
         for _,item in ipairs(v.g.nodes) do
             line(side,item.id.." • "..item.type,function()
-                v.selection=item.id
-                v.view={x=20-item.position.x,y=20-item.position.y,zoom=1}
-                mutate(G.View,v.view.x,v.view.y,1)
+                E.jump(v,item.id,redraw)
             end)
         end
     end
@@ -283,56 +323,41 @@ redraw=function()
     paint()
 end
 
--- The ScrollFrame clips node widgets. Orthogonal wires use reusable solid textures.
-local used=0
-local function segment(v,x,y,x2,y2,t)
-    local left,top=math.max(0,math.min(x,x2)),math.max(0,math.min(y,y2))
-    local right,bottom=math.min(v.width,math.max(x,x2)),math.min(v.height,math.max(y,y2))
-    if right<left or bottom<top then return end
-    used=used+1
-    local f=segments[used] or canvas:CreateTexture(nil,"ARTWORK")
-    segments[used]=f
-    f:ClearAllPoints()
-    f:SetPoint("TOPLEFT",canvas,"TOPLEFT",left,-top)
-    local size=t=="Exec" and 3 or 2
-    f:SetWidth(math.max(size,right-left))
-    f:SetHeight(math.max(size,bottom-top))
-    local rgb=colors[t] or {.8,.8,.8}
-    f:SetTexture(rgb[1],rgb[2],rgb[3],1)
-    f:Show()
-end
-local function wire(v,a,b)
-    local x,y,r,s,t=a.x,a.y,b.x,b.y,a.kind
-    if r>x+24 then
-        local mid=(x+r)/2
-        segment(v,x,y,mid,y,t)
-        segment(v,mid,y,mid,s,t)
-        segment(v,mid,s,r,s,t)
-    else
-        local mid=(y+s)/2
-        if math.abs(y-s)<60 then mid=math.max(y,s)+80 end
-        segment(v,x,y,x+12,y,t)
-        segment(v,x+12,y,x+12,mid,t)
-        segment(v,x+12,mid,r-12,mid,t)
-        segment(v,r-12,mid,r-12,s,t)
-        segment(v,r-12,s,r,s,t)
-    end
-end
 local function down(f,key)
     local v=E.graph
     if not v or E.peek or InCombatLockdown() then return end
     E.raise("graph")
     local x,y=cursor()
     if key=="RightButton" and f==canvas then return catalog(x,y) end
+    if key=="RightButton" and f.node then
+        local n=f.node
+        return E.dropdown(f,{{1,"Справка • "..n.type},{2,"Добавить / убрать"},{3,"Группы"}},nil,function(i)
+            if i==1 then return w.Help.Open(n.type,n,v.g) end
+            if i==2 then v.selected[n.id]=not v.selected[n.id] or nil v.selection=next(v.selected)
+            else v.menu="groups" end
+            redraw()
+        end)
+    end
     if key~="LeftButton" then return end
     local d={x=x,y=y,left=v.view.x,top=v.view.y}
     if f.node then
         d.node=f.node
         d.left,d.top=f.node.position.x,f.node.position.y
-        v.selection,v.menu,v.confirm=f.node.id,nil,nil
-        if f.port and f.port.output then d.link=f.port end
-    end
+        local id=f.node.id
+        v.selection,v.menu,v.confirm=id,nil,nil
+        if f.port then d.link=f.port
+        elseif v.mode==3 or not E.focus and IsControlKeyDown and IsControlKeyDown() then
+            v.selected[id]=not v.selected[id] or nil
+            v.selection=next(v.selected)
+            return redraw()
+        else
+            if not v.selected[id] then v.selected={[id]=true} end
+            d.origin={}
+            for k in pairs(v.selected) do d.origin[k]=G.Find(v.g,k).position end
+        end
+    elseif v.mode~=1 then d.rect=true end
     v.drag=d
+    E.escape:Show()
 end
 local function move(v)
     local d=v.drag
@@ -341,11 +366,26 @@ local function move(v)
     if d.link then
         d.dest={x=x,y=y}
         d.hit=nil
-        for _,port in ipairs(v.inputs) do
-            if x>=port.x and x<=port.x+99*z and math.abs(port.y-y)<=11*z then d.hit=port end
+        for _,port in ipairs(v.allPins) do
+            local dist=port.output and port.x-x or x-port.x
+            if port.output~=d.link.output and dist>=0 and dist<=99*z and math.abs(port.y-y)<=11*z then d.hit=port end
         end
+    elseif d.rect then
+        d.right,d.bottom=x,y
+        local l,t=math.min(d.x,x),math.min(d.y,y)
+        v.marquee=v.marquee or canvas:CreateTexture(nil,"OVERLAY")
+        local m=v.marquee
+        m:ClearAllPoints()
+        m:SetPoint("TOPLEFT",canvas,"TOPLEFT",l,-t)
+        m:SetWidth(math.max(1,math.abs(x-d.x)))
+        m:SetHeight(math.max(1,math.abs(y-d.y)))
+        m:SetTexture(.28,.62,1,.28)
+        m:Show()
     elseif d.node then
-        d.node.position={x=d.left+(x-d.x)/z,y=d.top+(y-d.y)/z}
+        d.dx,d.dy=(x-d.x)/z,(y-d.y)/z
+        for id,origin in pairs(d.origin) do
+            G.Find(v.g,id).position={x=origin.x+d.dx,y=origin.y+d.dy}
+        end
     else
         v.view.x,v.view.y=d.left+x-d.x,d.top+y-d.y
     end
@@ -361,15 +401,33 @@ local function up(_,key)
         local a,b=d.link,d.hit
         local x,y=d.dest.x,d.dest.y
         redraw()
-        if b then return mutate(G.Link,a.id,a.key,b.id,b.key,true) end
+        if b then
+            if not a.output then a,b=b,a end
+            return mutate(G.Link,a.id,a.key,b.id,b.key,true)
+        end
         if x>0 and x<v.width and y>0 and y<v.height and math.abs(x-d.x)+math.abs(y-d.y)>5 then
             catalog(x,y,a)
         end
+    elseif d.rect then
+        v.marquee:Hide()
+        if v.mode==2 then v.selected={} end
+        local x,y=world(v.view,d.x,d.y)
+        local r,b=world(v.view,d.right,d.bottom)
+        for _,item in ipairs(v.g.nodes) do
+            local l,t,u,h=E.bounds(v,{[item.id]=true})
+            if l<=math.max(x,r) and u>=math.min(x,r) and t<=math.max(y,b) and h>=math.min(y,b) then
+                v.selected[item.id]=not v.selected[item.id] or nil
+            end
+        end
+        v.selection,v.menu=next(v.selected),nil
+        redraw()
     elseif d.node then
-        local p=d.node.position
-        if p.x~=d.left or p.y~=d.top then
-            local ok,err=G.Move(v.id,d.node.id,p.x,p.y)
-            if not ok then p.x,p.y=d.left,d.top v.notice=err end
+        if d.dx~=0 or d.dy~=0 then
+            local ok,err=G.Batch(v.id,v.selected,d.dx,d.dy)
+            if not ok then
+                for id,origin in pairs(d.origin) do G.Find(v.g,id).position=origin end
+                redraw() return message(err)
+            end
         end
         redraw()
     else
@@ -378,114 +436,36 @@ local function up(_,key)
         paint()
     end
 end
+function E.cancelGraph()
+    local v=E.graph
+    if not v then return end
+    if v.marquee then v.marquee:Hide() end
+    if v.drag then
+        v.g=w.Project.Get().graphs[v.id]
+        E.data.graphs[v.id]=v.g
+        v.view=v.g.view or {x=0,y=0,zoom=1}
+    end
+    v.menu,v.link,v.drag,v.confirm=nil,nil,nil,nil
+    redraw()
+end
 local function zoom(_,delta)
     local v=E.graph
     if not v or v.drag or InCombatLockdown() then return end
     local x,y=cursor()
     local a,b=world(v.view,x,y)
-    local z=math.max(.5,math.min(1.5,v.view.zoom+delta*.1))
+    local z=math.max(.005,math.min(1.5,v.view.zoom+delta*math.min(.1,v.view.zoom*.5)))
     local ok,err=G.View(v.id,x-a*z,y-b*z,z)
     if not ok then return message(err) end
     v.view={x=x-a*z,y=y-b*z,zoom=z}
     paint()
 end
-local function widget(f,n,port)
-    f.node,f.port=n,port
-    f:SetScript("OnClick",nil)
-    f:SetScript("OnMouseDown",down)
-    f:SetScript("OnMouseUp",up)
-end
-local function card(v,n,x,y,z,index,inputs,outputs)
-    local f=nodes[index]
-    if not f then
-        f=CreateFrame("Frame",nil,canvas)
-        f.pools={}
-        f:SetWidth(200)
-        nodes[index]=f
-    end
-    -- Keep the pressed widget alive until mouse-up, even when crossing the viewport.
-    f:ClearAllPoints()
-    f:SetScale(z)
-    f:SetPoint("TOPLEFT",canvas,"TOPLEFT",x/z,-y/z)
-    if v.drag and f.record==n and f:IsShown() then return end
-    E.resetPanel(f)
-    f.record=n
-    f:SetHeight(31+math.max(#inputs,#outputs)*24)
-    E.tint(f,.07,.11,.17)
-    f:Show()
-    f.y=0
-    local d=E.signature(v.g,n)
-    local title=n.type
-    if d and d.variable then title=title.." • "..d.variable.name
-    elseif d and d.fields.field and d.resolve and d.version==n.version then
-        local _,t=S.Parts(n.config.kind)
-        title=title.." • "..S.Record(E.data,t).fields[n.config.field].name
-    end
-    local h=button(f,0,200,title,nil,n.id==v.selection)
-    h.tip=n.id.." • "..title.." • "..(G.defs[n.type] and G.defs[n.type].hint or "unsupported")
-    if v.error and v.error:find(n.id.." ",1,true) then E.tint(h,.58,.13,.12) end
-    widget(h,n)
-    for _,port in ipairs(v.ports[n.id]) do
-        f.y=port.row*24+3
-        local out=port.output
-        local b=button(f,out and 101 or 0,99,(port.kind=="Exec" and "> " or "• ")..port.key)
-        b:SetHeight(22)
-        b.tip=port.key.." • "..S.Label(E.data,port.kind)
-        local rgb=colors[port.kind] or {.8,.8,.8}
-        E.tint(b,rgb[1]*.32,rgb[2]*.32,rgb[3]*.32)
-        b.text:SetTextColor(unpack(rgb))
-        widget(b,n,port)
-    end
-end
+local render
 paint=function()
+    if not render then render=E.graphRenderer(canvas,clip,nodes,segments,down,up) end
     local v=E.graph
-    local view=v.view
-    local z=view.zoom
     v.width,v.height=E.layout.graph.width-327,E.layout.graph.height-46
-    clip:SetWidth(v.width)
-    clip:SetHeight(v.height)
-    canvas:SetWidth(v.width)
-    canvas:SetHeight(v.height)
-    clip:UpdateScrollChildRect()
-    used=0
-    local shown=0
-    v.inputs,v.ports={},{}
-    local pins={}
-    for _,n in ipairs(v.g.nodes) do
-        local d=E.signature(v.g,n) or {inputs={},outputs={}}
-        local x,y=n.position.x*z+view.x,n.position.y*z+view.y
-        local inputs,outputs=keys(d.inputs),keys(d.outputs)
-        local list={}
-        v.ports[n.id]=list
-        for _,arr in ipairs({inputs,outputs}) do
-            local out=arr==outputs
-            for j,key in ipairs(arr) do
-                local port={id=n.id,key=key,row=j,output=out,x=x+(out and 200*z or 0),y=y+(j*24+14)*z,
-                    kind=(out and d.outputs or d.inputs)[key]}
-                list[#list+1]=port
-                pins[n.id..(out and ">" or "<")..key]=port
-                if not out then table.insert(v.inputs,port) end
-            end
-        end
-        if v.drag and v.drag.node==n or
-            x<v.width and y<v.height and x+200*z>0 and y+(31+math.max(#inputs,#outputs)*24)*z>0 then
-            shown=shown+1
-            card(v,n,x,y,z,shown,inputs,outputs)
-        end
-    end
-    for i=shown+1,#nodes do nodes[i]:Hide() end
-    for _,e in ipairs(v.g.edges) do
-        local a,b=pins[e.from..">"..e.out],pins[e.to.."<"..e.input]
-        if a and b then wire(v,a,b) end
-    end
-    if v.drag and v.drag.dest then
-        local d=v.drag
-        local a=d.link
-        if d.hit and d.hit.kind~=a.kind then a={x=a.x,y=a.y,kind="Invalid"} end
-        wire(v,a,d.dest)
-    end
-    for i=used+1,#segments do segments[i]:Hide() end
-    v.lines=used
+    v.toggle=function(id) mutate(G.Group,"toggle",id) end
+    render(v)
 end
 function E.updateGraph()
     local v=E.graph

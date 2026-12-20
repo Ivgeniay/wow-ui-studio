@@ -78,6 +78,7 @@ local function hover(f)
         GameTooltip:Show()
     end)
 end
+E.hover,E.leave=hover,leave
 local function scroll(f,dy)
     f:SetVerticalScroll(math.max(0,math.min(f:GetVerticalScrollRange(),f:GetVerticalScroll()-dy*56)))
 end
@@ -93,6 +94,7 @@ local function escape()
         box:SetText(box.initial) box:ClearFocus() return
     end
     if E.tool and not E.moving then return E.closeTool() end
+    if E.graph and not E.moving then return E.cancelGraph() end
     if E.moving then
         E.moving=nil
         E.layoutRestore()
