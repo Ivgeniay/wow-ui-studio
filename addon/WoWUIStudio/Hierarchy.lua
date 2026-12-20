@@ -327,6 +327,10 @@ function E.inspect(p)
         line(p,"Да, удалить",function() E.change(o and P.RemoveObject or P.RemoveScene,false,id) end,true)
         return line(p,"Отмена",E.cancel)
     end
+    if not o and not E.template then
+        line(p,"Экспорт",function() E.openTransfer(id) end)
+        if s.pendingReview then line(p,"Проверить действия и доверие",function() E.openTransfer(id,true) end,true) end
+    end
     if not loaded and s.enabled then
         line(p,"Снять загрузку",function() E.change(R.UnloadScene,false,s.id) end)
     end

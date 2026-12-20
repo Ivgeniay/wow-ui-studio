@@ -108,7 +108,7 @@ function S.Load()
         if legacy == 7 then save(data) end
         local failure
         for _, scene in ipairs(data.scenes) do
-            if scene.enabled then
+            if scene.enabled and not scene.pendingReview then
                 local ok, err = apply(scene.id, index.order[scene.id])
                 if not ok then failure = scene.id .. ": " .. err end
             end
@@ -231,9 +231,29 @@ function S.ApplyDelete(data,id,expected)
     end)
 end
 
+function S.PublishImport(before,data,id)
+    return guarded(function()
+        checkStorage()
+        assert(studio.Editor.open and not draft and not studio.Editor.template,"Только Edit")
+        assert(same(before,project) and same(project,persisted),"Проект изменился • проверьте снова")
+        save(data)
+        revision=revision+1
+        return id
+    end)
+end
+function P.TrustScene(id,expected)
+    return edit(function(_,idx)
+        local s=assert(idx.scenes[id])
+        assert(studio.Editor.open and not s.enabled and s.pendingReview and expected==revision,"Повторите проверку")
+        s.pendingReview=nil
+        return id
+    end)
+end
 local function setLoaded(id, value)
     return edit(function(_, idx)
-        assert(idx.scenes[id], "unknown scene").enabled = value
+        local scene=assert(idx.scenes[id], "unknown scene")
+        assert(not value or not scene.pendingReview,"Подтвердите доверие в свойствах сцены")
+        scene.enabled=value
         return id
     end)
 end

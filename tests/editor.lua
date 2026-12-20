@@ -97,6 +97,22 @@ assert(w.Command("resetui") and w.Command("resetui") and not E.root)
 WoWUIStudioDB.editorWorkspace=nil
 assert(not E.open and w.Command("play") and w.Command("edit"))
 local bar=E.status.Parent
+do
+    local function cancelImport()
+        click(E.project,"Импорт сцены")
+        local p=assert(E.transfer)
+        local box=p.pools.Multi[1]
+        box:SetText("bad")
+        click(p,"Проверить")
+        assert(box:GetText()=="bad")
+        click(p,"Отмена")
+        assert(not E.transfer)
+        return #mock.frames()
+    end
+    local warm=cancelImport()
+    for i=1,10 do assert(cancelImport()==warm) end
+    print("Transfer UI warm/10",warm)
+end
 assert(loadfile("tests/help.lua"))(mock,click,bar,function(a,b) x,y=a,b end,
     function(a,b,c) vw,vh,scale=a,b,c end)
 click(bar,"+ Сцена")

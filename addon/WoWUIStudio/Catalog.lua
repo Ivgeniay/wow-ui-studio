@@ -20,6 +20,8 @@ function E.catalog()
         button(p,5,234,"Открыт черновик шаблона")
         p.y=p.y+28
     else
+        button(p,5,234,"Импорт сцены",function() E.openTransfer() end)
+        p.y=p.y+28
         local x=5
         for i,pair in ipairs(tabs) do
             local key,width=pair[1],({94,73,61})[i]

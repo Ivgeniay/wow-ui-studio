@@ -17,6 +17,10 @@ local function width(text,i)
     assert(not (a==224 and b<160 or a==237 and b>=160 or a==240 and b<144 or a==244 and b>=144),"UTF-8")
     return n
 end
+function C.CheckUTF8(s)
+    local i=1
+    while i<=#s do i=i+width(s,i) end
+end
 local function pages(value)
     if type(value)=="table" then
         local items={}

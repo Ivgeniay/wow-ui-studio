@@ -461,6 +461,7 @@ lua tests/data.lua
 lua tests/graph.lua
 lua tests/groups.lua
 lua tests/manual.lua
+lua tests/sharing.lua
 lua tests/statistics.lua groups
 lua tests/state.lua
 lua tests/events.lua

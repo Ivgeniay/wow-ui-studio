@@ -53,4 +53,6 @@ HelpExamples.lua
 Almanac.lua
 Manual.lua
 Help.lua
+Transfer.lua
+Sharing.lua
 Commands.lua

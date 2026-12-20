@@ -65,6 +65,7 @@ local function validate(d,c)
     if d.check then d.check(c) end
 end
 
+G.ValidateConfig=validate
 function G.Membership(g)
     local map={}
     for _,group in ipairs(g.groups or {}) do

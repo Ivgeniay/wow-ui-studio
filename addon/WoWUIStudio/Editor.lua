@@ -91,6 +91,7 @@ local function dispatch(f)
     if f.run and not E.peek and (f.layoutSelector or E.guardForm(f.run)) then f.run() end
 end
 local function escape()
+    if E.transfer then return E.closeTransfer() end
     if E.optionsOpen then return E.hideOptions() end
     if E.peek then return E.cancelPicking() end
     if E.focus and E.focus.box.commit then
@@ -404,6 +405,7 @@ local function resume()
     if not ok then DEFAULT_CHAT_FRAME:AddMessage("WUIS • Не восстановлены клавиши: "..err) end
 end
 function E.close(combat)
+    E.closeTransfer()
     w.Help.Close(true)
     if not E.open then return "Play" end
     E.pendingInputs,E.layoutDirty=nil,nil

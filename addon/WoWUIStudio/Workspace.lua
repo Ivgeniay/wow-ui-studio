@@ -200,6 +200,7 @@ function E.toggleWindow(key)
     save()
 end
 function E.resetUI()
+    E.closeTransfer()
     WoWUIStudio.Help.Close(true)
     if not plain(WoWUIStudioDB) then return "База WUIS недоступна" end
     WoWUIStudioDB.editorWorkspace=layout()
