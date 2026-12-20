@@ -166,4 +166,5 @@ for key,d in pairs(G.defs) do
     for token in key:gmatch("[^.]+") do if verbs[token] then table.insert(words,verbs[token]) end end
     d.localized=table.concat(words," ")
     d.search=d.section.." "..d.localized.." "..d.hint
+    if key=="On.Damage" then d.search=d.search.." питомец пет владелец" end
 end

@@ -533,6 +533,18 @@ function P.ViewLab(id,manifest,report)
     end)
 end
 
+function P.ApplyStatisticsPets(id,revision)
+    if not studio.Editor.open or studio.Editor.template or revision~=P.Revision() then return nil,"Обновите просмотр" end
+    return templateEdit(nil,function(_,_,graphs,idx)
+        local plan=assert(P.StatisticsPets(idx.project,id))
+        local g=graphs[plan.graph]
+        for _,patch in ipairs(plan.changes) do patch.edge.out=patch.out end
+        g.generation=g.generation+1
+        studio.Graph.ValidateDraft(g,idx.project)
+        assert(studio.Graph.Compile(g,idx.project))
+    end)
+end
+
 function P.RepairStatisticsTitles(id,revision)
     if not studio.Editor.open or studio.Editor.template or revision~=P.Revision() then return nil,"Обновите просмотр" end
     return templateEdit(nil,function(_,_,graphs,idx)

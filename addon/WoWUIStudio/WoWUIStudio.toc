@@ -1,6 +1,6 @@
 ## Interface: 30300
 ## Title: WoWUIStudio
-## Version: 0.11.2
+## Version: 0.12.0
 ## SavedVariables: WoWUIStudioDB
 
 Core.lua

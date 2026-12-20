@@ -2,7 +2,8 @@
 local w=WoWUIStudio
 local X={limit=1048576,chunk=6000}
 w.Transfer=X
-local prefix="WUIS1:7:30300:0.11.2:"
+local prefix="WUIS1:7:30300:0.12.0:"
+local previous="WUIS1:7:30300:0.11.2:"
 local function checksum(s)
     local a,b=1,0
     for i=1,#s do a=(a+s:byte(i))%65521 b=(b+a)%65521 end
@@ -48,6 +49,7 @@ local function encode(root)
 end
 local function decode(text)
     assert(#text<=X.limit,"Лимит пакета 1 МиБ")
+    if text:sub(1,#previous)==previous then text=prefix..text:sub(#previous+1) end
     assert(text:sub(1,#prefix)==prefix,"Нужен формат "..prefix)
     local s=text:sub(#prefix+10)
     assert(text:sub(#prefix+1,#prefix+9)==checksum(s)..":","Вставка неполна или повреждена")

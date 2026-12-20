@@ -326,6 +326,12 @@ assert(root.uiScale==.65)
 H.Resize()
 assert(H.Open("layout"))
 textTest()
+assert(H.Open("On.Damage"))
+wheel(1)
+click(body,findButton(body,"Выход • CreditIsGroupMemberAvailable").tip)
+local credit=r.v.pins["demo-1>CreditIsGroupMemberAvailable"]
+local screenY=r.v.offset+credit.y-body.scroll.offset
+assert(credit.x>=0 and credit.x<=r.v.width and screenY>0 and screenY<body.scroll.Height)
 assert(H.Open("Variable.Changed"))
 wheel(1)
 click(body,findButton(body,"Выход • version").tip)

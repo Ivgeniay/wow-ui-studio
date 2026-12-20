@@ -74,7 +74,18 @@ function H.Example(key,values,source,context)
         end
         y=y+78
     end
-    if key=="On.AuraRemoved" then
+    if key=="On.Damage" then
+        -- CreditGuid is only available for a known source and confirmed member.
+        local gate=add("Branch",nil,612,8)
+        local sourceLog=add("Log.String",nil,860,135)
+        local creditLog=add("Log.String",nil,1110,268)
+        link(id,"exec",gate,"enter")
+        link(id,"CreditGuidAvailable",gate,"condition")
+        link(gate,"yes",sourceLog,"enter")
+        link(id,"SourceGuid",sourceLog,"value")
+        link(sourceLog,"next",creditLog,"enter")
+        link(id,"CreditGuid",creditLog,"value")
+    elseif key=="On.AuraRemoved" then
         local test=add("Equal.SpellID",nil,612,142)
         local gate=add("AND",nil,850,92)
         local known=add("AND",nil,1080,96)
@@ -98,7 +109,13 @@ function H.Example(key,values,source,context)
             if not out and G.defs["Log."..d.outputs[k]] then out=k break end
         end
         local log=add("Log."..(out and d.outputs[out] or "String"),nil,d.outputs.SourceGuid and 612 or 502,8)
-        link(id,"exec",log,"enter")
+        if out and d.outputs[out.."Available"] then
+            local gate=add("Branch",nil,612,8)
+            G.Find(v.g,log).position.x=860
+            link(id,"exec",gate,"enter")
+            link(id,out.."Available",gate,"condition")
+            link(gate,"yes",log,"enter")
+        else link(id,"exec",log,"enter") end
         if out then link(id,out,log,"value")
         else link(add("String",{value="Событие"},250,104),"value",log,"value") end
     elseif key=="Chat.PreviewList" then

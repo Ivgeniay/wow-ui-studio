@@ -55,7 +55,7 @@ local purpose={
     ["On.GroupChanged"]="При переходе от двух участников к трём oldCount = 2, newCount = 3, countChanged = true. Замена игрока может сохранить число.",
     ["Group.Count"]="При доступном составе из двух игроков выдаёт 2.",["Group.Members"]="Даёт снимок списка GroupMember. Для двух участников List.Count вернёт 2.",
     ["Group.ContainsGuid"]="Подайте GUID текущего участника. При доступном составе получите true.",
-    ["On.Damage"]="Удар на 100 при AmountAvailable даёт Amount = 100. Для рейтинга проверьте источник и членство при приёме.",
+    ["On.Damage"]="Удар на 100 при AmountAvailable даёт Amount = 100. Для рейтинга проверьте CreditIsGroupMemberAvailable и затем CreditIsGroupMember.",
     ["On.Heal"]="При лечении на 100 с избытком 30 EffectiveAmount равен 70 при доступных полях.",
     ["On.SpellCast"]="При успешном применении заклинания проверьте доступность его ID перед сравнением.",
     ["On.ResurrectionOffer"]="Учитывает предложение воскрешения. Один запрос ещё не подтверждает принятие.",
@@ -77,7 +77,7 @@ local jobs={
     ["Map.Get"]="Ищет сохранённые данные по ключу.",["Map.HasKey"]="Проверяет наличие строки без чтения содержимого.",
     ["List.Get"]="Находит элемент по номеру.",["List.IsEmpty"]="Помогает показать заглушку, пока нет строк.",
     ["UI.ScrollTo"]="Переводит видимую область к нужной строке.",["UI.Visible"]="Переключает показ объекта и его потомков.",
-    ["On.Damage"]="Обновляет счётчик по сообщению об уроне из журнала боя.",
+    ["On.Damage"]="Передаёт один удар из журнала боя. SourceGuid показывает, кто ударил, CreditGuid — кому зачесть урон. У обычного питомца это разные GUID.",
     ["On.Heal"]="Помогает отличить полезное лечение от избыточного по журналу боя.",
     ["On.AuraApplied"]="Позволяет поставить отметку, когда журнал боя сообщает о новом эффекте.",
     ["On.SpellCast"]="Запускает обработку успешного применения способности по журналу боя.",
@@ -100,9 +100,9 @@ local function describe(key,d)
     local prefix,suffix=key:match("^([^.]+)%.(.+)")
     if jobs[key] then return jobs[key].." "..(purpose[key] or "") end
     if purpose[key] then return purpose[key] end
-    if prefix=="Equal" then return "При одинаковых входах "..suffix.." вернёт true. Для Color сравниваются все четыре канала." end
-    if prefix=="NotEqual" then return "Одинаковые значения "..suffix.." дают false. Измените b для результата true." end
-    if prefix=="Select" or key=="Flow.Select" then return "Условие true вернёт yes выбранного типа. Вход no при этом не читается." end
+    if prefix=="Equal" then return "Проверяет совпадение значений типа "..suffix..". Совпадение даёт true. Для Color сравниваются все четыре канала." end
+    if prefix=="NotEqual" then return "Проверяет, отличаются ли значения типа "..suffix..". Одинаковые значения дают false. Измените b для результата true." end
+    if prefix=="Select" or key=="Flow.Select" then return "Выбирает одно из двух значений. Условие true вернёт yes выбранного типа. Вход no при этом не читается." end
     if prefix=="Log" then return "Записывает результат типа "..suffix.." в местный журнал графа. Помогает проверить промежуточный расчёт. После записи запускает next." end
     if prefix=="Read" or prefix=="Watch" then
         return d.hint.." • "..(prefix=="Watch" and "Обновление источника запускает exec." or "Читает снимок источника по запросу.")..

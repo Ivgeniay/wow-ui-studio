@@ -74,6 +74,14 @@ end
 for _,p in ipairs(H.order) do if not p.category then blocks({id=p.id}) end end
 for q,id in pairs({Click="Click",mouse="Click",object="Click",["записать результат проверки"]="Log.Boolean",["снятие эффекта"]="On.AuraRemoved",["изменение счётчика"]="Variable.Changed",["мышь"]="Click",["Map.Upsert"]="Map.Upsert",
     ["УРОН"]="damage",["прозрачность"]="alpha"}) do assert(H.matches(H.pages[id],q),q) end
+for _,q in ipairs({"пет","питомец","владелец","урон"}) do
+    assert(H.matches(H.pages.pets,q) and H.matches(H.pages["On.Damage"],q),q)
+end
+assert(H.matches(H.pages["On.Damage"],"CreditIsGroupMemberAvailable"))
+local pet=check(H.blocks({id="pets"})[3].diagram)
+local gate=pet.events[1].exec.exec
+assert(gate.data.condition.port=="CreditGuidAvailable")
+assert(gate.exec.yes.data.value.port=="SourceGuid" and gate.exec.yes.exec.next.data.value.port=="CreditGuid")
 check(H.Click())
 check(H.Alternatives())
 local plan=check(H.Damage())
@@ -88,3 +96,64 @@ plan.list[4].cell={value={A={Damage=100},B={Damage=150},C={Damage=0}}}
 local out=evaluate(write.data.value.node).value
 assert(#out==2 and out[1].Damage==150 and out[2].Damage==100)
 print("Manual keys, catalog variants, compiled examples, missing",keys,variants,examples,0)
+
+-- Rebuild the first two lessons from an empty project using public editor APIs.
+function UnitExists(u) return u=="player" end
+function UnitHealth() return 50 end
+function UnitHealthMax() return 100 end
+assert(mock.boot())
+w=WoWUIStudio
+local P,R,B=w.Project,w.Runtime,w.Bindings
+w.Editor.open=true
+local scene=assert(P.CreateScene("Здоровье"))
+local root=assert(P.CreateObject(scene,"Панель",nil,{sizeDeltaX=240,sizeDeltaY=30}))
+local bar=assert(P.AddComponent(root,"ProgressBar",{min=0,max=100}))
+local label=assert(P.AddComponent(assert(P.CreateObject(scene,"Подпись",root)),"Text"))
+local function bind(id,key,format)
+    assert(P.SetBinding(id,key,{source="Unit.Health.Percent",params={unit="player"},converter=format}))
+end
+bind(bar,"value",B.Default("Identity"))
+local fmt=B.Default("NumberText")
+fmt.suffix="%"
+bind(label,"text",fmt)
+local obj=assert(P.CreateObject(scene,"Счёт"))
+local text=assert(P.AddComponent(obj,"Text"))
+assert(P.AddComponent(obj,"Button",{left=true}))
+local graph=assert(w.Graph.Create("Счёт"))
+local variable=assert(w.State.Edit("add",graph,nil,"Counter","Number",0))
+local function node(key,config) return assert(w.Graph.Add(graph,key,config)) end
+local function wire(a,out,b,input) assert(w.Graph.Link(graph,a,out,b,input)) end
+local get=node("Variable.Get",{var=variable})
+local sum=node("Add")
+wire(get,"value",sum,"a")
+wire(node("Number",{value=1}),"value",sum,"b")
+local set=node("Variable.Set",{var=variable})
+wire(sum,"value",set,"value")
+wire(node("Click"),"exec",set,"enter")
+local display=node("Set.Text.text")
+wire(node("Start"),"exec",display,"enter")
+wire(node("Variable.Changed",{var=variable}),"exec",display,"enter")
+local format=node("NumberText",{precision=0})
+wire(get,"value",format,"value")
+wire(format,"value",display,"value")
+local behavior=assert(P.AddComponent(obj,"Behavior",{graphId=graph}))
+w.Editor.open=nil
+assert(R.LoadScene(scene))
+local function tick()
+    for i=1,5 do
+        for _,f in ipairs(mock.frames()) do if f.scripts.OnUpdate then f.scripts.OnUpdate(f,.02) end end
+    end
+end
+tick()
+assert(select(2,B.Status(bar,"value"))==50 and select(2,B.Status(label,"text"))=="50%")
+assert(select(2,B.Status(text,"text"))=="0",w.GraphRuntime.Report(behavior))
+for _,f in ipairs(mock.frames()) do
+    if f.scripts.OnClick then for j=1,2 do f.scripts.OnClick(f,"LeftButton") tick() end end
+end
+assert(select(2,B.Status(text,"text"))=="2" and w.State.Read(behavior,variable)==2)
+assert(w.GraphRuntime.Report(behavior):find("Counter Number v2 2",1,true))
+assert(mock.boot())
+tick()
+assert(WoWUIStudio.Runtime.IsSceneLoaded(scene) and select(2,WoWUIStudio.Bindings.Status(label,"text"))=="50%")
+assert(WoWUIStudio.State.Read(behavior,variable)==0)
+print("Manual health 50%, counter 0 → 2, diagnostic snapshot and reload OK")

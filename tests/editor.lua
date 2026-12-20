@@ -947,6 +947,22 @@ do
     local stats=E.id
     assert(w.Command("statsdemo create") and E.id==stats)
     local data=P.Get()
+    for id,g in pairs(data.graphs) do
+        for _,edge in ipairs(g.edges) do
+            if edge.out:match("^Credit") then
+                assert(w.Graph.Link(id,edge.from,(edge.out:gsub("^Credit","Source")),edge.to,edge.input,true))
+            end
+        end
+    end
+    E.select(stats)
+    local before=P.Revision()
+    info("Учёт урона питомца")
+    info("Отмена")
+    assert(P.Revision()==before and P.StatisticsPets(P.Get(),stats))
+    info("Учёт урона питомца")
+    info("Применить 8 замен")
+    assert(P.Revision()==before+1 and not P.StatisticsPets(P.Get(),stats))
+    data=P.Get()
     local doc=w.Model.index(data).scenes[stats]
     local session,list
     for _,obj in ipairs(doc.objects) do

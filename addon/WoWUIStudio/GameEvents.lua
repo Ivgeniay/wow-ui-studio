@@ -1,6 +1,6 @@
 local w=WoWUIStudio
 local G,S=w.Graph,w.State
-local E={parsed=0,rejected=0,scans=0,refs=0,unknown=0}
+local E={parsed=0,rejected=0,scans=0,petScans=0,petHits=0,damage=0,refs=0,unknown=0}
 w.GameEvents=E
 local X,N,B,T="Exec","Number","Boolean","String"
 local listeners,frame,current,baseline={},nil,nil,nil
@@ -18,6 +18,52 @@ local member={version=1,name="GroupMember",fields={}}
 S.builtins.GroupMember=member
 for _,k in ipairs({"Guid","Name","Class","UnitToken"}) do member.fields[k]={version=1,name=k,type=T} end
 local members="List<GroupMember>"
+-- Optional unit tokens must never invalidate a snapshot of players.
+local function guid(unit)
+    local ok,id=pcall(UnitGUID,unit)
+    if ok and stringOK(id) then return id end
+end
+local function indexPets(group)
+    E.petScans=E.petScans+1
+    group.pets={}
+    for _,m in ipairs(group.list) do
+        local token=m.UnitToken:gsub("(%d+)$","pet%1")
+        if token=="player" then token="pet" end
+        local id=guid(token)
+        if id and not group.byId[id] then
+            if group.pets[id]~=nil then group.pets[id]=false
+            else group.pets[id]={owner=m,token=token} end
+        end
+    end
+end
+local function credit(p,put)
+    local src=p.SourceGuid
+    local known=p.SourceIsGroupMemberAvailable
+    local direct=known and p.SourceIsGroupMember
+    local owner=direct and current.byId[src]
+    if known and not direct then
+        local pair=current.pets[src]
+        -- Always check the local pet, even if UNIT_PET was missed.
+        local own=guid("pet")==src
+        if own and pair~=false and (not pair or pair.token=="pet") then
+            owner=current.byId[guid("player")]
+            if owner and owner.UnitToken~="player" then owner=nil end
+        elseif pair and pair.token~="pet" and not own and guid(pair.token)==src
+            and guid(pair.owner.UnitToken)==pair.owner.Guid then
+            owner=pair.owner
+        end
+    end
+    local name
+    if direct then name=p.SourceName
+    elseif owner and owner.Name~=owner.Guid then name=owner.Name end
+    put("CreditGuid",owner and owner.Guid,owner)
+    put("CreditName",name,name)
+    put("CreditIsGroupMember",not not owner,known)
+    put("CreditFromPet",not direct,owner)
+    E.damage=E.damage+1
+    if p.CreditFromPet then E.petHits=E.petHits+1 end
+    E.lastDamage=p
+end
 local function scan()
     E.scans=E.scans+1
     local raid=GetNumRaidMembers and GetNumRaidMembers() or 0
@@ -38,6 +84,7 @@ local function scan()
     add("player")
     for i=1,count do add((raid>0 and "raid" or "party")..i) end
     assert(#nextGroup.list==(raid>0 and count or count+1))
+    indexPets(nextGroup)
     return nextGroup
 end
 local function refresh()
@@ -90,6 +137,7 @@ local function parse(kind,stamp,sub,src,name,flags,dest,target,dflags,...)
             put("Overhealing",extra,ok)
             put("EffectiveAmount",ok and amount-extra,ok)
         else
+            credit(p,put)
             put("Overkill",extra==-1 and 0 or extra,number(extra) or extra==-1)
         end
     end
@@ -97,6 +145,7 @@ local function parse(kind,stamp,sub,src,name,flags,dest,target,dflags,...)
 end
 local function onEvent(_,event,stamp,sub,...)
     if event~=log then
+        if event=="UNIT_PET" and current then indexPets(current) return end
         if event~="UNIT_NAME_UPDATE" or type(stamp)=="string" and
             (stamp=="player" or stamp:match("^party%d+$") or stamp:match("^raid%d+$")) then refresh() end
         return
@@ -126,7 +175,7 @@ function E.Acquire(combat)
     if not frame then frame=CreateFrame("Frame") end
     if E.refs==0 then
         frame:SetScript("OnEvent",onEvent)
-        for _,e in ipairs({"PLAYER_ENTERING_WORLD","PARTY_MEMBERS_CHANGED","RAID_ROSTER_UPDATE","UNIT_NAME_UPDATE"}) do register(e) end
+        for _,e in ipairs({"PLAYER_ENTERING_WORLD","PARTY_MEMBERS_CHANGED","RAID_ROSTER_UPDATE","UNIT_NAME_UPDATE","UNIT_PET"}) do register(e) end
         refresh()
     end
     E.refs=E.refs+1
@@ -143,16 +192,23 @@ function E.Acquire(combat)
         if E.refs==0 then
             frame:UnregisterAllEvents()
             frame:SetScript("OnEvent",nil)
-            current,baseline,E.recent=nil,nil,nil
+            current,baseline,E.recent,E.lastDamage=nil,nil,nil,nil
         end
     end
 end
 function E.Report()
     local p=E.recent
     local last=p and p.Subevent.." "..(p.SourceGuid or "?").." → "..(p.DestGuid or "?").." "..tostring(p.Amount or "") or ""
+    local d=E.lastDamage
+    local damage=("Damage=%d petMatched=%d pet=%s"):format(E.damage,E.petHits,current and guid("pet") or "?")
+    if d then
+        damage=damage.." "..d.Subevent.." "..(d.SourceGuid or "?").." → "..(d.CreditGuid or "-")
+            .." +"..d.Amount.." "..(d.CreditFromPet and "pet" or d.CreditGuid and "direct"
+            or d.CreditIsGroupMemberAvailable and "unmatched" or "unknown")
+    end
     return ("Roster=%s CLEU=%s parsed=%d rejected=%d membership?=%d %s %s"):format(
         current and #current.list or "Unavailable",combatRefs>0 and "listening" or "off",E.parsed,E.rejected,E.unknown,
-        E.missing and "Unavailable "..E.missing or "",E.last or "").."\n"..last
+        E.missing and "Unavailable "..E.missing or "",E.last or "").."\n"..last.."\n"..damage
 end
 local function event(kind,ports)
     local outputs={exec=X}
@@ -181,7 +237,11 @@ for _,kind in ipairs({"Damage","Heal","ResurrectionOffer","SpellCast","AuraAppli
     local ports=w.Model.copy(common)
     if kind=="Damage" or kind=="Heal" then
         ports.Amount,ports.Critical=N,B
-        if kind=="Damage" then ports.Overkill=N else ports.Overhealing,ports.EffectiveAmount=N,N end
+        if kind=="Damage" then
+            ports.Overkill=N
+            ports.CreditGuid,ports.CreditName=T,T
+            ports.CreditIsGroupMember,ports.CreditFromPet=B,B
+        else ports.Overhealing,ports.EffectiveAmount=N,N end
     end
     event(kind,ports)
 end

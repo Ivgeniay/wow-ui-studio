@@ -45,7 +45,17 @@ do
     assert(P.Get().nextId==before.nextId and #P.StatisticsTitles(P.Get(),scene.id)==0)
 end
 local copyTest=...=="copy"
-roster("B","C")
+local pets=...=="pets"
+local units={player="me",pet="wolf",partypet1="cat",raidpet2="cat"}
+local oldGuid=UnitGUID
+if pets then
+    function UnitGUID(u)
+        if u:find("pet") and units.fail then error("unsupported") end
+        return units[u] or (not u:find("pet") and oldGuid(u) or nil)
+    end
+    function UnitName(u) if not units.anonymous then return u=="player" and "Hero" or "Friend" end end
+    assert(P.SetAlias(scene.id,"mine"))
+else roster("B","C") end
 if copyTest then
     local text=assert(P.ExportScene(scene.id))
     local id=assert(P.CommitImport(assert(P.PlanImport(text)),text))
@@ -93,6 +103,10 @@ local m=mock.methods
 local show,hide=m.Show,m.Hide
 function m:Show() if InCombatLockdown() then assert(self.kind=="Frame") self.shown=true else show(self) end end
 function m:Hide() if InCombatLockdown() then assert(self.kind=="Frame") self.shown=false else hide(self) end end
+if pets then
+    return assert(loadfile("tests/pets.lua"))(mock,run,window,press,click,graph,roster,scene,views,fields,
+        read,fire,log,hit,check,units)
+end
 if copyTest then
     run()
     hit("me",100) run()

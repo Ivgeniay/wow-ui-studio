@@ -347,6 +347,28 @@ function E.inspect(p)
         if o then for _,c in ipairs(o.components) do line(p,c.type) end end
         return
     end
+    if not o and not E.template then
+        line(p,"Учёт урона питомца",function() E.menu="pets" E.refresh() end)
+        if E.menu=="pets" then
+            local plan,reason=P.StatisticsPets(E.data,id)
+            if plan then
+                local revision=E.rev
+                line(p,plan.graph.." • "..E.data.graphs[plan.graph].name)
+                line(p,"On.Damage • "..plan.event)
+                for _,patch in ipairs(plan.changes) do
+                    local e=patch.edge
+                    line(p,e.out.." →")
+                    line(p,patch.out)
+                    line(p,"   "..e.to.." • "..patch.target.."."..e.input)
+                end
+                line(p,"Применить 8 замен",function() E.change(P.ApplyStatisticsPets,false,id,revision) end)
+            else
+                line(p,reason)
+                line(p,"Справка → поиск «питомец»")
+            end
+            line(p,"Отмена",E.cancel)
+        end
+    end
     if not o and s.statsLab then
         local changes=P.StatisticsTitles(E.data,id)
         if #changes>0 then

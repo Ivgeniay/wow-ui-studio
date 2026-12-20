@@ -10,16 +10,16 @@ end
 local function link(id) return {link=id} end
 local function diagram(v) return {diagram=v} end
 article("Начало работы","home","Своя панель здоровья",
-    "Версия 0.11.2 • Вне боя введите /wuis edit. Нажмите + Сцена, задайте имя и загрузите сцену. Нажмите + Объект. В Transform задайте размер 240 x 30 и примените.",
-    "Добавьте ProgressBar. Укажите min 0, max 100. У value нажмите + Связь, выберите Unit.Health.Percent, unit player и прямое преобразование. Нажмите «Применить связь».",
-    "Создайте дочерний объект с Text. Свяжите text с тем же источником, выберите NumberText, precision 0 и suffix %. Подтвердите. В Play при половине здоровья ожидайте половину полосы и 50%.",
-    "Настройки сохраняются при подтверждении. Выполните /reload, откройте Edit и найдите сцену по имени. Если окна сместились, /wuis resetui восстановит компоновку и отменит черновики.",link("color"))
+    "Версия 0.12.0 • Вне боя введите /wuis edit. Нажмите + Сцена, введите Здоровье → Имя • ОК → Загрузить. Выберите сцену в дереве → + Объект. В Transform задайте размер 240 x 30 и примените.",
+    "Нажмите + Компонент → ProgressBar. Укажите min 0, max 100. У value нажмите + Связь, выберите Unit.Health.Percent, unit player и формат Identity. Нажмите «Применить связь».",
+    "Создайте дочерний объект с Text. Свяжите text с тем же источником, выберите NumberText, precision 0 и suffix %. Подтвердите. Введите /wuis play. При половине здоровья ожидайте половину полосы и 50%.",
+    "Настройки сохраняются при подтверждении. Выполните /reload, откройте Edit и найдите сцену по имени. Если окна сместились, /wuis resetui восстановит компоновку и отменит черновики.",link("color"),link("counter"),link("debug"))
 article("Сцены и проект","scenes","Активность, ресурсы и удаление",
     "Галочка объекта хранит его собственную активность. Выключите предка и посмотрите причину приглушения ребёнка. Изоляция в меню «Вид» показывает выбранную ветвь для редактирования.",
     "Выгрузка сцены останавливает подписки и освобождает состояние. После загрузки снова действуют defaults. В Проекте выберите граф, тип или шаблон и проверьте «Где используется». Изменения общего ресурса затронут всех его владельцев.",
-    "Для удаления выберите сцену или объект в дереве, прочтите план зависимостей. Разрешите каждую внешнюю ссылку или отмените. После подтверждения понадобится резервная копия для восстановления.",link("commands"))
+    "Для удаления выберите сцену или объект в дереве, прочтите план зависимостей. Раскройте конфликт → Показать. Проверьте владельца, нажмите Пересчитать удаление → Выбрать замену… и выберите совместимую цель. Сверьте все правки перед «Да, удалить» или нажмите «Отмена». После подтверждения понадобится резервная копия для восстановления.",link("commands"))
 article("Сцены и проект","sharing","Экспорт и импорт сцены",
-    "В Edit выберите сцену в дереве → Экспорт → Выделить всё. Скопируйте через Cmd+C или Ctrl+C. При обрезке нажмите Часть → и передайте все номера отдельно. Формат WUIS1, схема 7, предел 1 МиБ.",
+    "В Edit выберите сцену в дереве → Экспорт → Выделить всё. Скопируйте через Cmd+C или Ctrl+C. При обрезке нажмите Часть → и передайте все номера отдельно. WUIS1, схема 7, до 1 МиБ. Читаются версии 0.11.2 и 0.12.0. Новые пакеты открывайте в 0.12.0.",
     "В Проекте нажмите Импорт сцены. Вставьте весь пакет или очередную часть, нажмите Проверить. Сверьте состав, переименования, макросы, клавиши и чат. Только Импортировать копию сохраняет новую выключенную сцену.",
     "Изучите копию в дереве. В её свойствах нажмите Проверить действия и доверие. Разрешайте только понятные действия. Загрузите отдельно. Суммы сессии, доверие и псевдоним автора не переносятся.",link("visibility"),link("report"))
 article("Команды","visibility","Макросы и видимость сцены",
@@ -61,20 +61,31 @@ article("Визуальное программирование","groups","Отк
     "Отключённый участок останавливает Exec на границе. Если выключить только String, у активного Set.Text.text пропадёт обязательный value. Найдите порт в «Подробнее». Подключите другой источник или верните String. При наличии явного значения входа используется оно.",
     "Команда «Разгруппировать» сохраняет узлы и провода. Удаление выделения требует подтверждения.",link("Set.Text.text"))
 article("Рецепты","counter","Счётчик по клику",
-    "На одном объекте создайте Text, Button и Behavior. В графе объявите Instance Counter типа Number с default 0. Подайте Variable.Get(Counter).value на Add.a, Number 1 на b. Соедините Add.value с Variable.Set(Counter).value, Click.exec с enter.",
-    "Соедините Start.exec и Variable.Changed(Counter).exec с Set.Text.text.enter. Подайте Get(Counter).value в NumberText.value, precision 0, выход value в Set.Text.text.value. В Play два клика покажут 2.",link("Click"),link("Add"))
+    "Создайте отдельный объект на загруженной сцене. Через + Компонент по очереди добавьте Text, обычный Button с ЛКМ и Behavior. В Behavior введите имя графа Счёт, нажмите Создать и назначить, затем Открыть граф. Через Types / Variables → Instance Variables → + Variable заведите Instance Counter типа Number с default 0.",
+    "Добавляйте ноды через ПКМ на фоне → введите ключ → Поиск. У Variable.Get и Variable.Set выберите Counter. Тяните ЛКМ с выхода справа на вход слева. У Number введите 1 и нажмите Enter. Подайте Variable.Get(Counter).value на Add.a, Number 1 на b. Соедините Add.value с Variable.Set(Counter).value, Click.exec с enter.",
+    "Соедините Start.exec и Variable.Changed(Counter).exec с Set.Text.text.enter. Подайте Get(Counter).value в NumberText.value, precision 0, выход value в Set.Text.text.value. У Set выберите Text этого объекта. В Play два клика покажут 2. Проверьте Counter в /wuis graphs по ID Behavior.",link("debug"),link("Click"),link("Add"))
 article("Рецепты","color","Красный текст при низком здоровье",
     "На объекте с Text и Behavior соедините Watch.Unit.Health.Percent.exec с Set.Text.color.enter. unit = player. Соедините value с Less.a, Number 30 с b. Less.value → BooleanColor.value, yes красный, no белый. Выход value → Set.Text.color.value. При 25% текст красный. Снимите конкурирующую Binding цвета.",link("Watch.Unit.Health.Percent"))
 article("Рецепты","ready","Готовность способности",
     "У Texture задайте Spell ID изученной способности. В графе Watch.Spell.Cooldown.Ready задайте тот же spellId. Соедините exec с Set.Texture.color.enter. value → BooleanColor.value, yes белый, no серый. Выход value → Set.Texture.color.value. При недоступности включите useFallback и задайте false. Индикатор серый до готовности.",link("Watch.Spell.Cooldown.Ready"))
+article("Рецепты","pets","Почему урон питомца попал в мою строку?",
+    "Питомец (пет) и владелец бьют одну цель. У игрока SourceGuid = A, у питомца SourceGuid = P. В обоих случаях CreditGuid = A. При положительном Amount получаем 100 + 40 + 10 = 150. Строка одна. Если первым ударил питомец, сразу видны имя игрока и 40.",
+    "В этом примере Branch проверяет CreditGuidAvailable. По yes два Log.String подряд показывают исходный GUID и ключ строки. Для игрока увидите A, A. Для питомца — P, A и на выходе события CreditFromPet = true.",
+    {pets=true},
+    "В рейтинге сначала проверьте CreditIsGroupMemberAvailable. При false состав или источник неизвестен. При true проверьте CreditIsGroupMember. Если он false, подтверждённого игрока нет, пропустите удар. Чужой NPC не портит статистику. Связь обычного питомца подтверждают данные клиента. По имени, цели и классу она не определяется.",
+    "Для старой таблицы в Edit выберите сцену → Учёт урона питомца. Прочитайте список и нажмите Применить 8 замен или Отмена. Новая схема учитывает будущие события. Доверие импортированной копии проверяется отдельно.",
+    "Вручную откройте Session → Events → Behavior → Открыть граф. На общем графе правка затронет все назначения. Сначала сделайте отдельную копию сцены. В ветви On.Damage перетяните новые выходы на прежние входы данных. Для длинного имени наведите курсор.",
+    "Вместо SourceIsGroupMemberAvailable и SourceIsGroupMember подайте CreditIsGroupMemberAvailable и CreditIsGroupMember на condition первых двух Branch. Замените SourceGuid на CreditGuid в четырёх местах — Map.Get.key, Select.String.no при отсутствии записи, Record.WithField(Guid).value и Map.Upsert.key.",
+    "В Select.String для имени замените SourceNameAvailable на CreditNameAvailable у condition и SourceName на CreditName у yes. Оставьте no от выбора прежнего имени или GUID. Не меняйте Amount, Exec, лечение и воскрешения.",
+    "Для личного урона без питомцев оставьте все восемь Source-подключений. Для одного персонажа добавьте проверку SourceGuid через Equal.String с его GUID. Вторая ветка суммирования не нужна.",link("On.Damage"),link("damage"),link("debug"))
 article("Рецепты","damage","Почему список урона обновляется",
-    "В Edit откройте /wuis statsdemo create, затем Проект → Графы → View / Урон. В Events + Report событие On.Damage проходит проверки SourceIsGroupMemberAvailable, SourceIsGroupMember и AmountAvailable. Для положительного Amount сумма игрока обновляется через Map.Upsert по GUID.",
-    "Чтобы проследить сумму, подайте Variable.Get(Statistics).value на Map.Get.source и On.Damage.SourceGuid на key. Map.Get.value → Record.GetField(Damage).record. Подайте это число и Amount в Add.a и b. В цепочке Record.WithField заполните GUID, имя и Damage результатом Add. Последнюю запись подайте на Map.Upsert.value, SourceGuid на key. В enter ведёт проверенная ветвь события.",
+    "В Edit выполните /wuis statsdemo create. Если демо уже существует, команда только выберет его. Для зачёта питомца откройте свойства сцены → Учёт урона питомца. Через Session → View 1 → Behavior → Открыть граф изучите View / Урон. Для сбора выберите Session → Events → Behavior → Открыть граф. В Events + Report событие On.Damage проходит проверки CreditIsGroupMemberAvailable, CreditIsGroupMember и AmountAvailable. Для положительного Amount сумма игрока обновляется через Map.Upsert по GUID.",
+    "Чтобы проследить сумму, подайте Variable.Get(Statistics).value на Map.Get.source и On.Damage.CreditGuid на key. Map.Get.value → Record.GetField(Damage).record. Подайте это число и Amount в Add.a и b. В цепочке Record.WithField заполните GUID, имя и Damage результатом Add. Последнюю запись подайте на Map.Upsert.value, CreditGuid на key. В enter ведёт проверенная ветвь события.",
     "В View первый Start заполняет список. Далее Variable.Changed(Statistics) обновляет его при изменении карты. Оба exec входят в один Variable.Set(Rows1).enter.",
     {damage=1},
     "У той же записи вход value получает результат фильтра Damage > 0 и сортировки по Damage с descending = true. Вход compare подключён к Number 0.",
     {damage=2},
-    "Демонстрационные суммы A=100, B=150, C=0 дают строки B, A. В обеих схемах один писатель Rows1. Второй создавать не нужно. У List проверьте переменную Rows1 и шаблон строки.",link("List.FilterByField"),link("report"))
+    "Демонстрационные суммы A=100, B=150, C=0 дают строки B, A. В обеих схемах один писатель Rows1. Второй создавать не нужно. У List проверьте переменную Rows1 и шаблон строки.",link("pets"),link("List.FilterByField"),link("report"))
 article("Рецепты","reset","Смена состава и подтверждение очистки",
     "В Events + Report найдите On.GroupChanged.exec → Chat.Cancel.enter → next → Branch.enter. Подайте countChanged в condition. Из yes перейдите в Dialog.Confirm.enter с key confirm.",
     "У On.DialogResult укажите тот же key. Соедините exec и confirmed с enter и condition нового Branch. Только yes запускает Chat.Cancel, List.Clear(Report), Map.Clear(Statistics) и сброс флагов по next. Отказ сохранит суммы. Подтверждение уничтожит данные сессии.",link("On.DialogResult"))
@@ -85,13 +96,18 @@ article("Рецепты","report","Предпросмотр отчёта и то
     "CURRENT берёт адрес активного ввода WoW при нажатии. Проверьте SAY, PARTY, RAID, GUILD, номер CHANNEL с именем или адресата WHISPER. Если ввод закрылся, подтвердите показанный адрес вручную или выберите Только LOCAL. При смене адреса обновите просмотр. Каждая страница требует отдельного нажатия Отправить.",
     "При LOCAL проверьте заголовок и максимум три строки без отправки. Отправка показанной страницы в группу требует физической кнопки «Отправить». Смена адресатов может отменить запрос.",link("Chat.PreviewList"))
 article("Отладка","debug","От события до строки",
-    "Выберите Behavior → Открыть граф → узел → Диагностика → Наблюдать. В Play воспроизведите событие. Введите /wuis graphs и выберите ID Behavior. Обновите снимок. В Edit откройте тот же узел, проверьте номер события и значение у связи.",
+    "Выберите Behavior → Открыть граф → узел → Диагностика → Наблюдать при следующем Play. Или в Play вне боя введите /wuis graphs, выберите ID Behavior и нажмите «Наблюдать порты • затем Обновить». Воспроизведите событие, нажмите «Обновить». В Edit откройте тот же узел, проверьте номер события и значение у связи.",
     "Нет данных означает отсутствие наблюдения. 0 и false — полученные значения. При Unavailable проверьте available, status и fallback. При конфликте проверьте Binding, второго Behavior и группы. «Подробнее» открывает выделяемый текст ошибки.",
-    "Нет строк урона — проверьте загрузку сцены, On.Damage, членство, Statistics, фильтр и Rows1. При INCOMPLETE часть событий потеряна. Уменьшите нагрузку и начните новую сессию. Глубина до 48, до 256 операций на событие.",link("damage"))
+    "В Play вне боя откройте /wuis graphs до и после отдельного удара. Roster включает игроков. Damage и petMatched считают сообщения адаптера и совпадения с питомцем, независимо от числа Behavior. Сравните pet и последний источник. direct — игрок, pet — питомец, unmatched — нет подтверждённого игрока, unknown — нет GUID или состава.",
+    "Если Damage не растёт, сверьтесь с журналом, CLEU, rejected и активностью группы узлов. При petMatched без прибавки выберите Behavior объекта Events. Сравните calls, errors, dropped и след Map.Upsert. Проверьте, остались ли Source-провода старой версии. Урон 0 пропускается.",
+    "Из Statistics путь идёт через Map.Values, фильтр Damage > 0, сортировку по убыванию и Rows1 в CollectionView. Проверьте /wuis views и вкладку Урон. Откройте Отчёт заново. Для разбора скопируйте ошибку из Подробнее и запишите изменения счётчиков без имён и адресов.",
+    "Нет строк урона — проверьте загрузку сцены, On.Damage, членство, Statistics, фильтр и Rows1. При INCOMPLETE проверьте dropped, доступность состава, EffectiveAmount и лимит 512 строк. При потерях очереди уменьшите нагрузку и начните новую сессию. Глубина до 48, до 256 операций на событие.",link("pets"),link("damage"))
 article("Команды","commands","Команды /wuis",
     "/wuis — версия. /wuis core — статус. /wuis help — это окно. /wuis edit — переключение редактора. /wuis play — выход. /wuis resetui — сброс окон с потерей черновиков.",
     "/wuis components — типы. /wuis graphs — снимок. /wuis views — списки. /wuis shapes — методы. /wuis bindings — наблюдения. /wuis dialogs — запросы. Для /wuis layout укажите фактический ID объекта после пробела.",
-    "В Edit вне боя /wuis statsdemo create создаёт статистику. /wuis shapedemo create — лаборатория форм. /wuis reportdemo create — отчёты. Сначала сохраните резервную копию. remove открывает удаление примера. Чат требует отдельного подтверждения.",link("home"))
+    "/wuis help debug — геометрия и ошибки. /wuis help close — закрытие. /wuis pick debug on и /wuis pick debug off переключают диагностику выбора. /wuis graphs с ID Behavior открывает его снимок.",
+    "/wuis demo status и /wuis smoke status проверяют примеры. /wuis graphdemo create, /wuis statedemo и /wuis viewdemo create создают учебные документы. Для проверки используйте отдельный проект. Команды удаления могут уничтожить данные.",
+    "В Edit вне боя /wuis statsdemo create создаёт статистику. /wuis shapedemo create — лаборатория форм. /wuis reportdemo create — отчёты. Сначала сохраните резервную копию. remove открывает удаление примера. Чат требует отдельного подтверждения.",link("visibility"),link("report"),link("home"))
 for _,key in ipairs(S.Keys(G.defs)) do
     local d=G.defs[key]
     article("Альманах нод",key,key,d.manual.description)
@@ -140,6 +156,8 @@ local glossary={
     channel="куда предложить публикацию",op="условие отбора",min="нижняя граница",max="верхняя граница",
     message="текст вопроса",title="заголовок вопроса",cancelled="окно закрыто",confirmed="ответ да",declined="ответ нет",
     oldCount="прежний размер группы",newCount="новый размер группы",countChanged="изменилось ли число участников",
+    CreditGuid="GUID подтверждённого игрока для ключа строки",CreditName="имя игрока для подписи строки",
+    CreditIsGroupMember="есть подтверждённый игрок в составе при приёме",CreditFromPet="удар подтверждённого питомца, false для игрока",
     SourceGuid="уникальный код источника",DestGuid="уникальный код получателя",SourceName="имя источника",
     DestName="имя получателя",SourceIsGroupMember="источник в группе в момент приёма",
     SpellID="номер заклинания",SpellName="название заклинания",Amount="величина в очках",EffectiveAmount="полезное лечение в очках",
@@ -221,12 +239,21 @@ local function card(p,entry)
     end
     if key=="Log.Boolean" then
         add("Соедините Start.exec → Log.Boolean.enter и Boolean(true).value → Log.Boolean.value. В Play откройте /wuis graphs, выберите ID Behavior. В конце снимка найдите trace (журнал выполнения), строку с ID ноды и Log true. В Edit замените true на false и снова перейдите в Play. Log false означает отрицательный ответ. Если строки нет, проверьте запуск, провод enter и обновите снимок.")
+    elseif key=="On.Damage" then
+        add("При CreditGuidAvailable два Log.String показывают сначала источник, затем игрока. Для питомца ожидайте разные GUID. Без подтверждения ветка ничего не запишет. Проверяйте доступность имени отдельно. Положительный Amount включает overkill.")
+        add(link("pets"))
     elseif key=="On.AuraRemoved" then
         add("Выберите вместо 21562 ID своего эффекта и дождитесь снятия в Play. SourceGuid обозначает наложившего, DestGuid — получателя. GUID — уникальный код персонажа. AND пропускает совпадение только при известном SpellID. Второй AND проверяет DestGuidAvailable. По yes ищите код получателя в Log. Для своего индикатора добавьте сравнение DestGuid с нужным кодом через Equal.String перед UI.Visible(false).")
     elseif key=="Map.Upsert" then
         add("Создайте тип Игрок с Damage (Number, 0), Name (String, Аня) и Active (Boolean, true). Данные — Map<String,Игрок>, Входvalue — Игрок. После Start проверьте через Map.Count и Log.Number на next, что строка одна.")
     elseif key=="Chat.PreviewList" or key=="Chat.Preview" then
-        add("Назначьте Click обычной кнопке. В новой статистике выбран CURRENT. Для проверки без отправки выберите LOCAL. Для списка добавьте строку Лис через List.Append по Start. В Play нажмите кнопку и проверьте текст Лис в окне LOCAL. Пустой список даст сообщение об отсутствии данных. Закройте окно.")
+        add("На объекте с Behavior добавьте обычный Button с ЛКМ. Соедините Click.exec с enter. В новой статистике выбран CURRENT. Для проверки без отправки выберите LOCAL.")
+        if key=="Chat.PreviewList" then
+            add("По Start добавьте строку Лис через List.Append. Подайте список из Variable.Get на value. При пустом списке появится сообщение об отсутствии данных.")
+        else
+            add("На value подайте выход String со значением Лис.")
+        end
+        add("В Play нажмите кнопку и проверьте текст Лис в окне LOCAL. Закройте окно.")
     end
     add("Перейдите в Play. "..(d.evaluate and "Start запишет вычисленный результат в переменную Итог." or d.subscribe and "Вызовите событие и проверьте строку Log." or "Проследите выполнение от входа enter.").." Откройте /wuis graphs и выберите ID Behavior. Exec передаёт управление. false и 0 — значения. При available или …Available = false данные неизвестны, проверьте флаг через Branch.")
     if d.outputs.Subevent then add("Источник — журнал боя. Срабатывание зависит от сообщений клиента. При отсутствии данных не читайте связанный выход.") end
@@ -250,7 +277,7 @@ local function card(p,entry)
         end
     end
     if key=="Click" then
-        add("ЛКМ даёт LeftButton. Сравните mouse через Equal.String с этой строкой и подайте результат на Branch.condition. По yes запишите object в переменную Источник типа ObjectRef. Для ПКМ получите RightButton и ветвь no.")
+        add("ЛКМ даёт LeftButton. Сравните mouse через Equal.String с этой строкой и подайте результат на Branch.condition. По yes запишите object в переменную Источник типа ObjectRef. Для ПКМ получите RightButton и ветвь no. Чтобы увидеть обе кнопки в /wuis graphs, вставьте Log.String между Click.exec и Branch.enter через next и соедините mouse с Log.String.value.")
         local practical=H.Click()
         add(diagram(practical))
         instructions(practical,add)
@@ -273,6 +300,11 @@ function H.blocks(entry)
     if p.id=="groups" then
         local result={}
         for i,b in ipairs(p.blocks) do result[i]=type(b)=="table" and b.groups and diagram(H.Alternatives()) or b end
+        return result
+    end
+    if p.id=="pets" then
+        local result={}
+        for i,b in ipairs(p.blocks) do result[i]=type(b)=="table" and b.pets and diagram(H.Example("On.Damage")) or b end
         return result
     end
     if p.id~="damage" then return p.blocks end

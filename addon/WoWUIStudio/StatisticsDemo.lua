@@ -175,16 +175,17 @@ function w.StatisticsDemo(action)
     for i,kind in ipairs({"Damage","Heal","ResurrectionOffer"}) do
         section()
         local e=node("On."..kind)
+        local actor=i==1 and "Credit" or "Source"
         local function guard(source,port,test)
             local b=link(source,port,node("Branch"))
             from(test,b,"condition")
             return b
         end
         local valid=link(e,"exec",node("Branch"))
-        link(e,"SourceIsGroupMemberAvailable",valid,"condition")
+        link(e,actor.."IsGroupMemberAvailable",valid,"condition")
         link(valid,"no",loss)
         local pass=link(valid,"yes",node("Branch"))
-        link(e,"SourceIsGroupMember",pass,"condition")
+        link(e,actor.."IsGroupMember",pass,"condition")
         local amount=({"Amount","EffectiveAmount"})[i]
         if amount then
             local available=link(pass,"yes",node("Branch"))
@@ -196,18 +197,18 @@ function w.StatisticsDemo(action)
         end
         local source=get(totals)
         local old=from(source,node("Map.Get",{kind=map}),"source")
-        link(e,"SourceGuid",old,"key")
+        link(e,actor.."Guid",old,"key")
         cache.room=cache.room or binary("Less",from(source,node("Map.Count",{kind=map}),"source"),constant("Number",512))
         local allowed=node("OR")
         link(old,"found",allowed,"a") from(cache.room,allowed,"b")
         pass=guard(pass,"yes",allowed)
         link(pass,"no",loss)
         local display=node("Select.String")
-        link(e,"SourceNameAvailable",display,"condition")
-        link(e,"SourceName",display,"yes")
+        link(e,actor.."NameAvailable",display,"condition")
+        link(e,actor.."Name",display,"yes")
         local previous=node("Select.String")
         link(old,"found",previous,"condition")
-        from(field(old,name),previous,"yes") link(e,"SourceGuid",previous,"no")
+        from(field(old,name),previous,"yes") link(e,actor.."Guid",previous,"no")
         from(previous,display,"no")
         local sum=node("Add")
         from(field(old,metrics[i]),sum,"a")
@@ -215,10 +216,10 @@ function w.StatisticsDemo(action)
         local record=old
         for j,key in ipairs({guid,name,metrics[i]}) do
             record=from(record,node("Record.WithField",{kind=row,field=key}),"record")
-            if j==1 then link(e,"SourceGuid",record,"value") else from(j==2 and display or sum,record) end
+            if j==1 then link(e,actor.."Guid",record,"value") else from(j==2 and display or sum,record) end
         end
         local upsert=from(record,node("Map.Upsert",{var=totals}))
-        link(e,"SourceGuid",upsert,"key") link(pass,"yes",upsert)
+        link(e,actor.."Guid",upsert,"key") link(pass,"yes",upsert)
     end
     section()
     local group=node("On.GroupChanged")
@@ -318,4 +319,102 @@ function P.StatisticsTitles(data,id)
         end
     end
     return changes
+end
+
+-- Match the accumulator by following inputs backwards from its single write.
+-- A preview only refers to edges in the supplied snapshot.
+local function damageEdges(g,event,scene,data)
+    local inputs,nodes,patch={}, {}, {}
+    local write,count=nil,0
+    for _,n in ipairs(g.nodes) do nodes[n.id]=n inputs[n.id]={} end
+    for _,e in ipairs(g.edges) do
+        local t=inputs[e.to]
+        -- Multiple incoming Exec wires are legal in general, but not on this path.
+        if t[e.input]==nil then t[e.input]=e else t[e.input]=false end
+        if e.from==event.id then
+            count=count+1
+            if nodes[e.to].type=="Map.Upsert" and e.input=="key" then write=nodes[e.to] end
+        end
+    end
+    assert(write and count==12)
+    local function upstream(n,port,kind,out)
+        local e=assert(inputs[n.id][port])
+        local a=nodes[e.from]
+        assert(a.type==kind and e.out==(out or "value"))
+        return a
+    end
+    local prefix=inputs[write.id].key.out=="CreditGuid" and "Credit" or "Source"
+    local function wire(n,input,out,replace)
+        local e=assert(inputs[n.id][input])
+        assert(e.from==event.id and e.out==(replace and prefix..out or out))
+        if replace then patch[#patch+1]={edge=e,out="Credit"..out,target=n.type} end
+    end
+    local gate=upstream(write,"enter","Branch","yes")
+    local positive=upstream(gate,"enter","Branch","yes")
+    local amount=upstream(positive,"enter","Branch","yes")
+    local member=upstream(amount,"enter","Branch","yes")
+    local known=upstream(member,"enter","Branch","yes")
+    wire(known,"enter","exec")
+    wire(known,"condition","IsGroupMemberAvailable",true)
+    wire(member,"condition","IsGroupMember",true)
+    wire(amount,"condition","AmountAvailable")
+    local test=upstream(positive,"condition","Greater")
+    wire(test,"a","Amount")
+    assert(upstream(test,"b","Number").config.value==0)
+    local total=upstream(write,"value","Record.WithField")
+    local name=upstream(total,"record","Record.WithField")
+    local guid=upstream(name,"record","Record.WithField")
+    local row=upstream(guid,"record","Map.Get")
+    local var=write.config.var
+    assert(scene.variables[var] and upstream(row,"source","Variable.Get").config.var==var)
+    assert(upstream(upstream(gate,"condition","OR"),"a","Map.Get","found")==row)
+    local display=upstream(name,"value","Select.String")
+    local fallback=upstream(display,"no","Select.String")
+    assert(upstream(fallback,"condition","Map.Get","found")==row)
+    local sum=upstream(total,"value","Add")
+    wire(sum,"b","Amount")
+    local fields=data.records[total.config.kind].fields
+    assert(fields[total.config.field].name=="Damage" and fields[guid.config.field].name=="Guid"
+        and fields[name.config.field].name=="Name")
+    local function sameField(reader,writer)
+        assert(reader.config.field==writer.config.field and upstream(reader,"record","Map.Get")==row)
+    end
+    sameField(upstream(sum,"a","Record.GetField"),total)
+    sameField(upstream(fallback,"yes","Record.GetField"),name)
+    wire(row,"key","Guid",true)
+    wire(display,"condition","NameAvailable",true)
+    wire(display,"yes","Name",true)
+    wire(fallback,"no","Guid",true)
+    wire(guid,"value","Guid",true)
+    wire(write,"key","Guid",true)
+    return prefix=="Source" and patch or nil
+end
+
+function P.StatisticsPets(data,id)
+    local idx=w.Model.index(data)
+    local scene=idx.scenes[id]
+    if not scene then return nil,"Сцена не найдена" end
+    local graph,event
+    for _,c in pairs(idx.components) do
+        if c.type=="Behavior" and idx.owner[idx.owner[c.id].id]==scene then
+            local g=data.graphs[c.properties.graphId]
+            for _,n in ipairs(g and g.nodes or {}) do
+                if n.type=="On.Damage" then
+                    if event then return nil,"Несколько назначений On.Damage" end
+                    graph,event=g,n
+                end
+            end
+        end
+    end
+    if not event then return nil,"Нет Behavior с On.Damage" end
+    for _,c in pairs(idx.components) do
+        if c.type=="Behavior" and c.properties.graphId==graph.id and idx.owner[idx.owner[c.id].id]~=scene then
+            return nil,"Граф используется другой сценой"
+        end
+    end
+    local ok,changes=pcall(damageEdges,graph,event,scene,data)
+    if not ok then return nil,"Изменены связи или поля записи" end
+    if not changes then return nil,"Credit уже подключён" end
+    if not G.Compile(graph,data) then return nil,"Исправьте ошибки компиляции" end
+    return {graph=graph.id,event=event.id,changes=changes}
 end
