@@ -342,6 +342,7 @@ function H.Open(id,n,g)
         root:Show()
         place()
     end
+    if id and not H.pages[id] then id="debug" end
     if id or not current then
         local entry={id=id or "home"}
         if n then

@@ -264,6 +264,7 @@ local function fire(n)
     end
     error("missing button")
 end
+A.Watch(stress)
 fire(40)
 assert(A.Stats().pending==32 and A.Inspect(stress).over==8)
 tick()
@@ -271,6 +272,8 @@ assert(A.Stats().pending>0)
 tick()
 for j=1,100 do fire(10) tick() end
 local stats=A.Inspect(stress)
+assert(#A.Observed(stress).order<=128)
+A.Watch(nil)
 assert(stats.calls==1032 and stats.total==42*1032 and #stats.trace==32)
 print("DAG nodes/clicks/ops/overflow/trace",#graph().nodes,stats.calls,stats.total,stats.over,#stats.trace)
 assert(R.UnloadScene(sc))

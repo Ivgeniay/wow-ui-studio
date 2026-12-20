@@ -477,7 +477,7 @@ old=$(mktemp -d)
 unzip -q artifacts/history/WoWUIStudio-0.10.0.zip -d "$old"
 lua tests/upgrade.lua "$old/WoWUIStudio"
 unzip -q artifacts/history/WoWUIStudio-0.11.0.zip -d "$old/11a"
-lua tests/upgrade.lua "$old/11a/WoWUIStudio"
+lua tests/upgrade.lua "$old/11a/WoWUIStudio" 0.11.0
 lua tests/statistics.lua manual > "$old/tables.md"
 python3 -c 'from pathlib import Path as P; import sys; assert P("docs/combat-statistics.md").read_text().endswith(P(sys.argv[1]).read_text())' "$old/tables.md"
 ```

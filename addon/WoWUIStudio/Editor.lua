@@ -38,7 +38,11 @@ function E.simple(box,commit)
             commit()
             if box.initial==before and box:GetText()~=before then
                 box.border:SetTexture(.95,.3,.2,1)
-                E.note(E.status.tip.." • было "..before)
+                if E.graph and box.window=="graph" then
+                    local v=E.graph
+                    v.status.tip=(v.notice or "Ошибка ввода").." • было "..before
+                    v.status.text:SetText(E.summary(v.status.tip,true))
+                else E.note(E.status.tip.." • было "..before) end
             end
         end
     end

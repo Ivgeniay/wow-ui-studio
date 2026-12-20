@@ -947,7 +947,7 @@ do
     click(E.project,"Графы")
     click(E.project,"View / Урон")
     info("Открыть граф")
-    assert(E.graph and not E.graph.error,E.graph.error)
+    assert(E.graph and E.graph.behavior and not E.graph.error,E.graph.error)
     click(E.graphUI.side,"Закрыть")
     info("< К сцене")
     assert(E.id==session and E.component=="Transform" and rev==P.Revision())
@@ -970,7 +970,14 @@ do
             E.select(o.id)
             info("+ Behavior") info("Открыть граф")
             assert(not E.graph.error,E.graph.error)
+            click(E.graphUI.side,"Весь граф")
+            local l,t,r,b=E.bounds(E.graph)
+            local view=E.graph.view
+            assert(l*view.zoom+view.x>=0 and r*view.zoom+view.x<=E.graph.width)
+            assert(t*view.zoom+view.y>=0 and b*view.zoom+view.y<=E.graph.height)
             for _,n in ipairs(E.graph.g.nodes) do
+                local sample=w.Help.Example(n.type,n.config,E.data,E.graph.g)
+                assert(w.Graph.Compile(sample.g,sample.data))
                 local matched=false
                 E.options(E.graph.g,w.Graph.defs[n.type],function(c)
                     c=c or {}

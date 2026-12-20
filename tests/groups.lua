@@ -58,7 +58,7 @@ print("Groups A/B/A x10, frames, reload",warm)
 
 -- Both paths are structurally valid, the disabled branch consumes no
 -- subscription. The remaining effect reads its explicit literal.
-local G=WoWUIStudio.Graph
+G=WoWUIStudio.Graph
 local nodes={{"Start"},{"String",{value="старое"}},{"Dialog.Confirm",{message="Резерв"}},{"Click"},{"Log.String"}}
 local g={id="test",nodes={},groups={{id="a",members={"2","4"},enabled=false}},edges={}}
 for i,s in ipairs(nodes) do

@@ -123,6 +123,7 @@ function E.connections(p,v,n,d,redraw,mutate)
         end
     end
     if d then
+        line(p,"Справка • "..n.type,function() w.Help.Open(n.type,n,v.g) end)
         for _,dir in ipairs({"<",">"}) do
             local ports=dir=="<" and d.inputs or d.outputs
             for _,k in ipairs(w.State.Keys(ports)) do

@@ -29,7 +29,7 @@ w=WoWUIStudio
 local P=w.Project
 assert(same(original,P.Get()))
 assert(not w.SetHunterExample and WoWUIStudioDB.hunterExample)
-if old:find("11a") then
+if select(2,...)=="0.11.0" then
     assert(#P.StatisticsTitles(P.Get(),scene)==0 and mock.boot() and same(original,WoWUIStudio.Project.Get()))
     print("0.11.0 upgrade and reload OK")
     return

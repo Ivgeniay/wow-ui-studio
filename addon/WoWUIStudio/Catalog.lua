@@ -103,11 +103,11 @@ function E.resourceInspector(p,r)
     if r.kind=="templates" then E.templateProperties(p,r.id)
     elseif r.kind=="graphs" then
         line(p,"Открыть граф",function()
-            local owner
+            local owner,behavior
             for _,s in ipairs(E.data.scenes) do
                 for _,obj in ipairs(s.objects) do
                     for _,c in ipairs(obj.components) do
-                        if c.type=="Behavior" and c.properties.graphId==r.id then owner=obj break end
+                        if c.type=="Behavior" and c.properties.graphId==r.id then owner,behavior=obj,c.id break end
                     end
                     if owner then break end
                 end
@@ -115,7 +115,7 @@ function E.resourceInspector(p,r)
             end
             E.graphContext={id=E.id}
             if owner then E.id,E.scene=owner.id,E.idx.owner[owner.id] end
-            E.openGraph(r.id)
+            E.openGraph(r.id,behavior)
         end,true)
         local name=E.box(p,5,316,item.name)
         p.y=p.y+28

@@ -42,7 +42,24 @@ local function caption(f,r)
     local width=(label.GetStringWidth and label:GetStringWidth() or #text*7)+12
     local x=r.startX+(r.extentX-width)/2
     local y=r.startY-24
-    if y<0 then y=r.startY+r.extentY+5 end
+    local above=r.startY+r.extentY+5
+    local function obstructed(top)
+        if top<0 or top+19>UIParent:GetHeight() then return true end
+        for _,item in ipairs(E.rectangles or {}) do
+            local q=item.rect
+            if item.id~=f.objectId and q.startX<x+width and q.startX+q.extentX>x and
+                q.startY<top+19 and q.startY+q.extentY>top then
+                local o=E.idx.objects[item.id]
+                for _,c in ipairs(o.components) do
+                    if c.type=="Button" or c.type=="SecureAction" then return true end
+                end
+            end
+        end
+    end
+    if obstructed(y) then
+        if not obstructed(above) then y=above
+        elseif r.extentY>=24 then y=r.startY+3 end
+    end
     local plate=f.plate
     plate:ClearAllPoints()
     plate:SetWidth(width)
@@ -200,6 +217,7 @@ function E.canvas()
         if a.level~=b.level then return a.level<b.level end
         return a.order<b.order
     end)
+    E.rectangles=list
     for i,g in ipairs(list) do
         local f=E.targets[i] or make()
         E.targets[i],f.objectId=f,g.id

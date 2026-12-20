@@ -242,15 +242,23 @@ local function inspect(v,n,d)
                         end
                     end
                 end
-                local count=f.type=="Color" and 4 or 1
-                for i=1,count do
-                    boxes[i]=E.box(side,5+60*(i-1),count==4 and 57 or 237,count==4 and value[i] or value)
-                    if count==1 then
-                        E.simple(boxes[i],apply)
-                        boxes[i]:SetScript("OnTextChanged",function(field,user)
-                            if user then message("Черновик • было "..tostring(value).." • Enter / Esc") end
+                if f.type=="Color" then
+                    E.colorFields(side,"Цвет",function(i,x,width)
+                        local box=E.box(side,x,width,value[i])
+                        boxes[i]=box
+                        box:SetScript("OnEnterPressed",apply)
+                        box:SetScript("OnTextChanged",function(field,user)
+                            field.previewColor()
+                            if user then message("Черновик цвета • ОК / Esc") end
                         end)
-                    else boxes[i]:SetScript("OnEnterPressed",apply) end
+                        return box
+                    end)
+                else
+                    boxes[1]=E.box(side,5,237,value)
+                    E.simple(boxes[1],apply)
+                    boxes[1]:SetScript("OnTextChanged",function(field,user)
+                        if user then message("Черновик • было "..tostring(value).." • Enter / Esc") end
+                    end)
                 end
                 button(side,246,75,"ОК",apply,true)
                 side.y=side.y+28
