@@ -546,3 +546,29 @@ function P.RepairStatisticsTitles(id,revision)
         end
     end)
 end
+
+local reserved={}
+for word in ("help edit play scene resetui core components graphs views shapes dialogs layout bindings pick demo smoke statsdemo reportdemo viewdemo shapedemo graphdemo statedemo"):gmatch("%w+") do
+    reserved[word]=true
+end
+function P.SetAlias(id,alias)
+    return guarded(function()
+        checkStorage()
+        assert(studio.Editor.open and not draft,"Только Edit")
+        local data=M.copy(project)
+        local idx=M.index(data)
+        local scene=assert(idx.scenes[id])
+        alias=alias:lower()
+        if alias~="" then
+            assert(#alias<=24 and alias:match("^[a-z][a-z0-9_]*$"),"1–24 знака a-z, 0-9, _ • сначала буква")
+            assert(not reserved[alias] and not idx.ids[alias],"Зарезервировано • "..alias)
+            for _,other in ipairs(data.scenes) do
+                assert(other==scene or other.alias~=alias,"Псевдоним занят • "..other.name.." "..other.id)
+            end
+        end
+        scene.alias=alias~="" and alias or nil
+        save(data)
+        revision=revision+1
+        return true
+    end)
+end

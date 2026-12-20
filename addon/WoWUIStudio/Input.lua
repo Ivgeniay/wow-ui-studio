@@ -82,7 +82,7 @@ B.define("Button", {
     end
     function button:start(f)
         f:SetScript(script,function(_, mouse)
-            if self.callback and ((mouse=="LeftButton" and p.left) or (mouse=="RightButton" and p.right)) then
+            if not w.Runtime.Hidden(ctx.sceneId) and self.callback and ((mouse=="LeftButton" and p.left) or (mouse=="RightButton" and p.right)) then
                 self.callback(ctx.owner.id, mouse)
             end
         end)
@@ -198,14 +198,21 @@ function w.Runtime.PauseBindings(value)
     return true
 end
 
+function w.SceneBindings(scene,visible)
+    for _,binding in pairs(live) do
+        if binding.scene==scene then
+            if visible then binding:install() else binding:release() end
+        end
+    end
+end
 B.define("KeyBinding", {
     key=field("Клавиша",""),
     mouseButton=field("Кнопка","LeftButton",{enum={"LeftButton","RightButton"}})
 }, function(ctx, def)
     local p, binding = def.properties, {}
-    binding.key = p.key
+    binding.key,binding.scene = p.key,ctx.sceneId
     function binding:install()
-        if self.owner then return end
+        if self.owner or paused or w.Runtime.Hidden(ctx.sceneId) then return end
         local err = conflict(p.key, def.id)
         if err then error(err) end
         self.owner = table.remove(owners) or CreateFrame("Frame",nil,UIParent)

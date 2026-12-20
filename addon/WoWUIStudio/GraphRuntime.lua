@@ -424,6 +424,9 @@ function A.Sync(idx)
         end
     end
 end
+function A.RequestScene(activation)
+    for _,i in pairs(live) do if i.activation==activation then return i.scene end end
+end
 function A.Stats()
     local s={instances=0,owners=0,pending=0,subscriptions=0,trace=0,handlers=(#ready>0 or #delayed>0) and 1 or 0}
     for _,i in pairs(live) do

@@ -336,6 +336,7 @@ function E.inspect(p)
     end
     if not loaded then line(p,s.enabled and "Ошибка загрузки • нет просмотра" or "Нет просмотра • загрузите сцену") end
     if not o or not loaded then
+        if loaded then line(p,"Выгрузка сбросит данные сессии") end
         line(p,loaded and "Выгрузить" or "Загрузить",function()
             E.change(loaded and R.UnloadScene or R.LoadScene,false,s.id)
             if E.locked then w.RestoreDemo() end
@@ -373,6 +374,16 @@ function E.inspect(p)
     E.simple(name,rename)
     button(p,214,107,"Имя • ОК",rename)
     nextRow(p)
+    if not o and not E.template then
+        line(p,"ID сцены • "..id,function() E.details(id) end)
+        local alias=E.box(p,5,170,s.alias or "")
+        local function save() E.change(P.SetAlias,false,id,alias:GetText()) end
+        E.simple(alias,save)
+        button(p,180,141,"Псевдоним • ОК",save)
+        nextRow(p)
+        local macro="/wuis "..(s.alias or "scene "..id).." toggle"
+        line(p,macro,function() E.details(macro) end)
+    end
     if o then
         line(p,(o.enabled and "[x]" or "[ ]").." Включён • "..reason,
             function() E.change(P.SetObjectEnabled,false,id,not o.enabled) end)

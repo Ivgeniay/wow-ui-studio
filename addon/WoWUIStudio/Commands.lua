@@ -109,6 +109,7 @@ function studio.Command(message)
         return table.concat(rows," / ")
     end
     local action = message:match("^%s*smoke%s+(%w+)%s*$")
+    if not action and studio.SceneCommand then return studio.SceneCommand(message,data) end
     if not action then return "/wuis edit | play | resetui | pick debug on/off | core | smoke create/load/unload/status/remove" end
     if action ~= "status" and InCombatLockdown() then return studio.CoreError("Combat Lockdown") end
     local id = "wuis-smoke"
@@ -135,4 +136,52 @@ function studio.Command(message)
     local instance = R.GetComponent(c.id)
     return id .. " " .. o.id .. " " .. c.id .. " x=" .. c.properties.anchoredPositionX ..
         " enabled=" .. tostring(scene.enabled) .. " active=" .. tostring(instance and instance.active or false)
+end
+
+function studio.SceneCommand(message,data)
+    local text=message:match("^%s*(.-)%s*$"):gsub("^scene%s+","",1)
+    local target,op=text:match('^"([^"]+)"%s+(%a+)$')
+    local quoted=target~=nil
+    if not quoted then target,op=text:match('^([^%s"]+)%s+(%a+)$') end
+    if not target or not ({on=true,off=true,toggle=true,status=true})[op] then
+        return nil,'/wuis scene "Имя" on|off|toggle|status'
+    end
+    local matches,scene={}
+    for _,s in ipairs(data.scenes) do
+        if quoted and studio.Editor.lower(s.name)==studio.Editor.lower(target)
+            or not quoted and (s.id==target or s.alias==target:lower()) then
+            matches[#matches+1]=s.name.." "..s.id
+            scene=s
+        end
+    end
+    if not scene then return nil,"Сцена не найдена" end
+    if #matches>1 then return nil,"Уточните ID • "..table.concat(matches,", ") end
+    local id=scene.id
+    if op~="status" then
+        if studio.Editor.open then return nil,"В Edit доступен status" end
+        if not R.IsSceneLoaded(id) and op~="off" then
+            if InCombatLockdown() then return nil,"Combat Lockdown" end
+            if scene.pendingReview then return nil,"Не подтверждено доверие" end
+            local ok,err=pcall(function()
+                local idx=studio.Model.index(data)
+                for _,obj in ipairs(scene.objects) do
+                    for _,c in ipairs(obj.components) do
+                        if c.enabled and c.type=="Behavior" and c.properties.graphId~="" then
+                            local graph=assert(data.graphs[c.properties.graphId],"Нет графа")
+                            studio.GraphRuntime.CheckOwners(idx,graph.id)
+                        end
+                    end
+                end
+            end)
+            if not ok then return nil,tostring(err) end
+            ok,err=R.LoadScene(id)
+            if not ok then return nil,err end
+        elseif R.IsSceneLoaded(id) then
+            local ok,err=R.ShowScene(id,op=="on" or op=="toggle" and R.Hidden(id))
+            if not ok then return nil,err end
+        end
+    end
+    return matches[1].." • "..(not R.IsSceneLoaded(id) and "выгружена" or R.Hidden(id) and "загружена, скрыта" or "загружена, видна")
+        ..(scene.pendingReview and " • требуется доверие" or "")..(studio.Editor.open and " • Edit" or "")
+        ..(InCombatLockdown() and " • бой, загрузка и защищённые сцены заблокированы" or "")
 end

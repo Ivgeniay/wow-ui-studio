@@ -209,7 +209,7 @@ local function prepare(v,idx)
         v.pixelScale=UIParent:GetEffectiveScale()
         clip:UpdateScrollChildRect()
         clip:EnableMouseWheel(p.overflow=="Scroll")
-        clip:SetScript("OnMouseWheel",function(_,d) if active[v.id]==v then V.Scroll(v.id,d) end end)
+        clip:SetScript("OnMouseWheel",function(_,d) if active[v.id]==v and not w.Runtime.Hidden(v.owner.sceneId) then V.Scroll(v.id,d) end end)
         clip:Show()
         v.rect,v.generation,v.ready,v.kind,v.data=r,t.generation,true,t.itemType,{records=idx.project.records}
         v.offset=offset

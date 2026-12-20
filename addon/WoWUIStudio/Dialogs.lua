@@ -189,7 +189,15 @@ function D.Report()
     return ("pending=%d open=%d overflow=%d cancelled=%d attempts=%d"):format(
         n,open,D.overflow,D.cancelled,w.Chat.attempts)
 end
+function D.HideScene(id)
+    for i=#queue,1,-1 do
+        if queue[i].scene==id then table.remove(queue,i) D.cancelled=D.cancelled+1 end
+    end
+    render()
+end
 local function request(q)
+    q.scene=w.GraphRuntime.RequestScene(q.activation)
+    if w.Runtime.Hidden(q.scene) then return end
     for i,old in ipairs(queue) do
         if old.activation==q.activation and old.key==q.key and old.preview==q.preview then
             queue[i]=q

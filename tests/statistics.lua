@@ -44,12 +44,23 @@ do
     assert(not P.RepairStatisticsTitles(scene.id,P.Revision()))
     assert(P.Get().nextId==before.nextId and #P.StatisticsTitles(P.Get(),scene.id)==0)
 end
+local copyTest=...=="copy"
 roster("B","C")
+if copyTest then
+    local text=assert(P.ExportScene(scene.id))
+    local id=assert(P.CommitImport(assert(P.PlanImport(text)),text))
+    assert(P.RemoveScene(scene.id))
+    assert(P.SetAlias(id,"stats"))
+    assert(P.TrustScene(id,P.Revision()))
+    scene=w.Model.index(P.Get()).scenes[id]
+    E.open=nil
+    assert(w.Command("stats on"))
+end
 E.open=nil
 A.Sync()
 run()
 local fields,vars,views={},{},{}
-for id,f in pairs(P.Get().records[scene.statsLab.record].fields) do fields[f.name]=id end
+for id,f in pairs(P.Get().records[copyTest and next(P.Get().records) or scene.statsLab.record].fields) do fields[f.name]=id end
 for id,v in pairs(scene.variables) do vars[v.name]=id end
 for _,o in ipairs(scene.objects) do
     for _,c in ipairs(o.components) do
@@ -82,6 +93,28 @@ local m=mock.methods
 local show,hide=m.Show,m.Hide
 function m:Show() if InCombatLockdown() then assert(self.kind=="Frame") self.shown=true else show(self) end end
 function m:Hide() if InCombatLockdown() then assert(self.kind=="Frame") self.shown=false else hide(self) end end
+if copyTest then
+    run()
+    hit("me",100) run()
+    check(1,"me100")
+    click(2) assert(read("Tab")==1)
+    click(4)
+    assert(w.Command("stats off") and w.Dialogs.Stats()==0)
+    click(1) click(4)
+    assert(read("Tab")==1 and w.Dialogs.Stats()==0)
+    hit("me",50) run()
+    assert(w.Command("stats on") and read("Tab")==1)
+    check(1,"me150")
+    click(1) click(4)
+    assert(window().body.Text:find("150"))
+    press(1)
+    mock.combat(true)
+    assert(w.Command("stats off") and w.Command("stats on"))
+    mock.combat(false)
+    click(5) press(3) check(1)
+    print("Independent copy 100 + hidden 50, tab, preview, reset OK")
+    return
+end
 mock.combat(true)
 hit("me",100) hit("B",60) hit("C",25) hit("B",90)
 log("SPELL_PERIODIC_HEAL","C",60,20)

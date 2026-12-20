@@ -250,5 +250,41 @@ end
 function studio.SetVisible(id,visible)
     local e=components[id]
     if not e or not e.active then return end
-    if visible then e.instance.frame:Show() else e.instance.frame:Hide() end
+    e.localHidden=not visible
+    if visible and not R.Hidden(e.sceneId) then e.instance.frame:Show() else e.instance.frame:Hide() end
+end
+
+function R.Hidden(id)
+    return loaded[id] and loaded[id].hidden or false
+end
+-- Transform carriers parent every visual and input surface. Preserve graph
+-- visibility separately so a hidden scene can still change tabs.
+function R.ShowScene(id,visible)
+    local scene=loaded[id]
+    if not scene then return nil,"Сцена выгружена" end
+    if R.Hidden(id)==not visible then return true end
+    local protected=false
+    for _,o in ipairs(scene.order) do
+        for _,c in ipairs(o.components) do
+            if c.type=="SecureAction" or c.type=="KeyBinding" then protected=true end
+        end
+    end
+    if protected and InCombatLockdown() then return nil,"Combat Lockdown • защищённая сцена" end
+    local function mask(show)
+        scene.hidden=not show
+        if protected then studio.SceneBindings(id,show) end
+        for _,o in ipairs(scene.order) do
+            local e=components[o.components[1].id]
+            if e.active then
+                if show and not e.localHidden then e.instance.frame:Show() else e.instance.frame:Hide() end
+            end
+        end
+    end
+    local ok,err=pcall(mask,visible)
+    if not ok then pcall(mask,not visible) return nil,tostring(err) end
+    if not visible then studio.Dialogs.HideScene(id) end
+    return true
+end
+function R.ShowForEdit()
+    for id in pairs(loaded) do if R.Hidden(id) then assert(R.ShowScene(id,true)) end end
 end

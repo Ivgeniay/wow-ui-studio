@@ -459,6 +459,7 @@ function E.toggle()
         if not E.root then setup() end
         if not E.layer then E.setupCanvas() end
         assert(R.PauseBindings(true))
+        R.ShowForEdit()
         E.open,E.elapsed=true,0
         w.GraphRuntime.Pause()
         E.loadWorkspace()
