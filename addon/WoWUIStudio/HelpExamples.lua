@@ -42,6 +42,7 @@ local function config(v,key)
         if d.category=="Record" then return {kind="SampleRow",field=d.fields.field and "Damage" or nil} end
         return {kind=d.category=="Map" and stats or d.fields.field and rows or "List<Number>",
             field=d.fields.field and "Damage" or nil}
+    elseif key=="SpellID" then return {value=3044}
     elseif key=="Number" then return {value=7}
     elseif key=="String" then return {value="Привет"}
     elseif key=="Color" then return {value={.2,.7,1,1}} end
@@ -66,12 +67,25 @@ function H.Example(key,values,source,context)
         end
         y=y+78
     end
-    if d.subscribe then
+    if key=="On.AuraRemoved" then
+        local test=add("Equal.SpellID",nil,612,142)
+        local gate=add("AND",nil,850,92)
+        local branch=add("Branch",nil,1080,8)
+        local log=add("Log.String",nil,1310,8)
+        link(id,"SpellID",test,"a")
+        link(add("SpellID",{value=21562},260,720),"value",test,"b")
+        link(id,"SpellIDAvailable",gate,"a")
+        link(test,"value",gate,"b")
+        link(id,"exec",branch,"enter")
+        link(gate,"value",branch,"condition")
+        link(branch,"yes",log,"enter")
+        link(id,"DestGuid",log,"value")
+    elseif d.subscribe then
         local out=key=="Variable.Changed" and d.outputs.value=="Number" and "value" or nil
         for _,k in ipairs(S.Keys(d.outputs)) do
             if not out and G.defs["Log."..d.outputs[k]] then out=k break end
         end
-        local log=add("Log."..(out and d.outputs[out] or "String"),nil,502,8)
+        local log=add("Log."..(out and d.outputs[out] or "String"),nil,d.outputs.SourceGuid and 612 or 502,8)
         link(id,"exec",log,"enter")
         if out then link(id,out,log,"value")
         else link(add("String",{value="Событие"},250,104),"value",log,"value") end

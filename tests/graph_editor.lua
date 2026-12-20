@@ -155,9 +155,9 @@ do
         local port=v.pins["demo-1>mouse"].button
         port.scripts.OnEnter(port) port.scripts.OnLeave(port)
         local z=v.view.zoom
-        click(help.body,"+")
+        port.scripts.OnMouseWheel(port,1)
         assert(v.view.zoom>z)
-        click(help.body,"Вписать")
+        port.scripts.OnMouseWheel(port,-1)
         assert(v.view.zoom==z)
         help.body.scroll:SetVerticalScroll(70)
         help.Open("damage")

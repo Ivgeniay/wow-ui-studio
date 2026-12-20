@@ -27,13 +27,14 @@ function E.measureExample(v)
     for _,n in ipairs(v.g.nodes) do
         local d=v.defs[n.id]
         local title=H.wrap(titleFor(v,n,d),n.type=="Color" and 166 or 188)
-        local box={x=n.position.x,y=n.position.y,title=title,h=title.total+6,rows={}}
+        local box={w=d.outputs.SourceGuid and 300 or 200,x=n.position.x,y=n.position.y,title=title,h=title.total+6,rows={}}
         boxes[n.id]=box
         ordered[#ordered+1]=box
         for _,fields in ipairs({d.inputs,d.outputs}) do
             for i,k in ipairs(keys(fields)) do
                 local row=box.rows[i] or {h=24}
-                local lines=H.wrap(k,91)
+                box.single=not next(d.inputs) or not next(d.outputs)
+                local lines=H.wrap(k,box.single and box.w-8 or 91)
                 row[k]=lines
                 row.h=math.max(row.h,lines.total+5)
                 box.rows[i]=row
@@ -53,7 +54,7 @@ function E.measureExample(v)
             local prev=ordered[j]
             if math.abs(prev.x-a.x)<200 then a.y=math.max(a.y,prev.y+prev.h+10) end
         end
-        include(a.x,a.y) include(a.x+200,a.y+a.h)
+        include(a.x,a.y) include(a.x+a.w,a.y+a.h)
     end
     for _,group in ipairs(v.g.groups or {}) do
         for _,id in ipairs(group.members) do
@@ -65,7 +66,7 @@ function E.measureExample(v)
     -- clearance at the smallest supported zoom.
     for _,edge in ipairs(v.g.edges) do
         local a,c=boxes[edge.from],boxes[edge.to]
-        if c.x-a.x<=230 then
+        if c.x-a.x<=a.w+30 then
             local function pinY(box,fields,key)
                 for i,k in ipairs(keys(fields)) do
                     if k==key then
@@ -76,7 +77,7 @@ function E.measureExample(v)
             end
             local y=pinY(a,v.defs[edge.from].outputs,edge.out)
             local s=pinY(c,v.defs[edge.to].inputs,edge.input)
-            include(a.x+217,y) include(c.x-17,s)
+            include(a.x+a.w+17,y) include(c.x-17,s)
             if math.abs(y-s)<70 then include(a.x,math.max(y,s)+94) end
         end
     end
@@ -124,28 +125,35 @@ function E.graphRenderer(canvas,clip,nodes,segments,down,up)
     end
     local function wire(v,a,b)
         local x,y,r,s,t=a.x,a.y,b.x,b.y,a.kind
-        if r>x+24 then
+        local z=v.readOnly and v.view.zoom or 1
+        if r>x+24*z then
             local mid=(x+r)/2
             segment(v,x,y,mid,y,t)
             segment(v,mid,y,mid,s,t)
             segment(v,mid,s,r,s,t)
         else
             local mid=(y+s)/2
-            if math.abs(y-s)<60 then mid=math.max(y,s)+80 end
-            segment(v,x,y,x+12,y,t)
-            segment(v,x+12,y,x+12,mid,t)
-            segment(v,x+12,mid,r-12,mid,t)
-            segment(v,r-12,mid,r-12,s,t)
-            segment(v,r-12,s,r,s,t)
+            if math.abs(y-s)<60*z then mid=math.max(y,s)+80*z end
+            segment(v,x,y,x+12*z,y,t)
+            segment(v,x+12*z,y,x+12*z,mid,t)
+            segment(v,x+12*z,mid,r-12*z,mid,t)
+            segment(v,r-12*z,mid,r-12*z,s,t)
+            segment(v,r-12*z,s,r,s,t)
         end
     end
     local function widget(f,n,port,v)
         f:SetScript("OnEnter",E.hover)
         f:SetScript("OnLeave",E.leave)
         if v.readOnly then
-            f:SetScript("OnMouseDown",nil)
-            f:SetScript("OnMouseUp",nil)
-            f:SetScript("OnClick",port and function() v.highlight(port) end or function() v.follow(n.type) end)
+            f:EnableMouseWheel(true)
+            f:SetScript("OnMouseWheel",v.wheel)
+            f:SetScript("OnMouseDown",v.down)
+            f:SetScript("OnMouseUp",v.up)
+            f:SetScript("OnClick",function()
+                if not v.moved then
+                    if port then v.highlight(port) else v.follow(n.type) end
+                end
+            end)
             if port then
                 f:SetScript("OnEnter",function() v.highlight(port) end)
                 f:SetScript("OnLeave",function() v.highlight() end)
@@ -175,6 +183,7 @@ function E.graphRenderer(canvas,clip,nodes,segments,down,up)
         E.resetPanel(f)
         local box=v.boxes and v.boxes[n.id]
         if box then
+            f:SetWidth(box.w)
             f:SetFrameStrata("FULLSCREEN_DIALOG")
             f:SetFrameLevel(canvas:GetFrameLevel()+(v.g.groups and 2 or 1))
             w.Help.clearLines(f)
@@ -189,7 +198,7 @@ function E.graphRenderer(canvas,clip,nodes,segments,down,up)
         local title=titleFor(v,n,d)
         local group=v.members[n.id]
         if f.SetAlpha then f:SetAlpha(group and not group.enabled and .48 or 1) end
-        local h=button(f,0,200,title,nil,v.selected and v.selected[n.id] or n.id==v.selection)
+        local h=button(f,0,box and box.w or 200,title,nil,v.selected and v.selected[n.id] or n.id==v.selection)
         if box then
             h:SetHeight(box.title.total+6)
             caption(f,h,box.title,0,0,{1,.94,.78},n.id==v.main and {.16,.39,.61} or E.style.command)
@@ -209,7 +218,8 @@ function E.graphRenderer(canvas,clip,nodes,segments,down,up)
             local row=box and box.rows[port.row]
             f.y=row and row.y or port.row*24+3
             local out=port.output
-            local b=button(f,out and 101 or 0,99,(port.kind=="Exec" and "> " or "• ")..port.key)
+            local left=out and not (box and box.single) and 101 or 0
+            local b=button(f,left,box and box.single and box.w or 99,(port.kind=="Exec" and "> " or "• ")..port.key)
             b:SetHeight(22)
             b.tip=port.key.." • "..S.Label(v.data or E.data,port.kind)
             local rgb=colors[port.kind] or {.8,.8,.8}
@@ -218,7 +228,7 @@ function E.graphRenderer(canvas,clip,nodes,segments,down,up)
             b.text:SetTextColor(unpack(rgb))
             if row then
                 b:SetHeight(row.h-2)
-                caption(f,b,row[port.key],out and 101 or 0,row.y,rgb,b.normal)
+                caption(f,b,row[port.key],left,row.y,rgb,b.normal)
             end
             port.button=b
             widget(b,n,port,v)
@@ -241,9 +251,11 @@ function E.graphRenderer(canvas,clip,nodes,segments,down,up)
             end
             E.resetPanel(f)
             f:ClearAllPoints()
-            f:SetPoint("TOPLEFT",canvas,"TOPLEFT",l*z+view.x-8,-t*z-view.y+35)
-            f:SetWidth((r-l)*z+16)
-            f:SetHeight((b-t)*z+43)
+            local scale=v.readOnly and z or 1
+            f:SetScale(scale)
+            f:SetPoint("TOPLEFT",canvas,"TOPLEFT",(l*z+view.x)/scale-8,(-t*z-view.y)/scale+35)
+            f:SetWidth((r-l)*z/scale+16)
+            f:SetHeight((b-t)*z/scale+43)
             E.tint(f,.2,.3,.39,.45)
             f.y=2
             local toggle
@@ -273,7 +285,7 @@ function E.graphRenderer(canvas,clip,nodes,segments,down,up)
             for _,arr in ipairs({inputs,outputs}) do
                 local out=arr==outputs
                 for j,key in ipairs(arr) do
-                    local port={id=n.id,key=key,row=j,output=out,x=x+(out and 200*z or 0),y=y+(j*24+14)*z,
+                    local port={id=n.id,key=key,row=j,output=out,x=x+(out and (box and box.w or 200)*z or 0),y=y+(j*24+14)*z,
                         kind=(out and d.outputs or d.inputs)[key]}
                     if box then
                         local row=box.rows[j]
@@ -286,7 +298,7 @@ function E.graphRenderer(canvas,clip,nodes,segments,down,up)
                 end
             end
             if v.drag and v.drag.node==n or
-                x<v.width and y<v.height and x+200*z>0 and y+(box and box.h or 31+math.max(#inputs,#outputs)*24)*z>0 then
+                x<v.width and y<v.height and x+(box and box.w or 200)*z>0 and y+(box and box.h or 31+math.max(#inputs,#outputs)*24)*z>0 then
                 shown=shown+1
                 card(v,n,x,y,z,shown,inputs,outputs)
             end

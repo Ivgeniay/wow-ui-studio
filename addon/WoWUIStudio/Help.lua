@@ -243,34 +243,27 @@ local function diagram(i,v)
     end
     r.v=v
     local clip,canvas=r.clip,r.canvas
-    local large=current.large==i
-    v.width=body:GetWidth()-12
-    v.height=math.min(large and math.max(340,body.scroll:GetHeight()-62) or 340,v.tall+24)
-    local fit=math.max(.9,math.min(1,(v.width-20)/v.wide,(v.height-20)/v.tall))
+    v.width=body:GetWidth()-42
+    v.height=math.min(370,v.tall+24)
+    local fit=math.min(1,(v.width-20)/v.wide,(v.height-20)/v.tall)
     current.cameras=current.cameras or {}
     local camera=current.cameras[i] or {step=0}
     current.cameras[i]=camera
     v.view={}
     v.follow=function(key) navigate({id=key}) end
     v.highlight=function(port) highlight(v,port) end
-    local minus,plus,percent,hint
     local function axis(size,start,span,center,z)
         local middle=start+span/2
-        local travel=math.max(0,span/2-(size-20)/(2*z))
+        local travel=span/2+math.max(0,size/2-36)/z
         local c=clamp(center or middle,middle-travel,middle+travel)
-        return size/2-c*z,c,travel>0
+        return size/2-c*z,c
     end
     local function draw()
         local a=v.view
-        a.zoom=fit+camera.step*.25
-        local mx,my
-        a.x,a.centerX,mx=axis(v.width,v.left,v.wide,camera.x,a.zoom)
-        a.y,a.centerY,my=axis(v.height,v.top,v.tall,camera.y,a.zoom)
-        v.movable=mx or my
+        a.zoom=clamp(camera.zoom or fit,fit,3)
+        a.x,a.centerX=axis(v.width,v.left,v.wide,camera.x,a.zoom)
+        a.y,a.centerY=axis(v.height,v.top,v.tall,camera.y,a.zoom)
         r.render(v)
-        enable(minus,camera.step>0) enable(plus,camera.step<3)
-        percent.text:SetText(math.floor(a.zoom*100+.5).."%")
-        hint:SetText(v.movable and "ЛКМ за фон" or "")
     end
     local function update(fn)
         local ok,err=pcall(fn)
@@ -281,59 +274,78 @@ local function diagram(i,v)
             current.failed=nil
         end
     end
-    local function control(x,width,title,fn)
-        return command(body,x,width,title,function()
-            update(fn)
-        end)
-    end
-    control(6,72,"Вписать",function()
-        camera.step,camera.x,camera.y=0,nil,nil
-        draw()
-    end)
-    minus=control(82,30,"−",function() camera.step=camera.step-1 draw() end)
-    percent=command(body,115,53,"100%")
-    plus=control(171,30,"+",function() camera.step=camera.step+1 draw() end)
-    control(204,80,large and "Свернуть" or "Раскрыть",function()
-        current.large=not large and i or nil
-        guard(reflow)
-        local shown=regions[i].v
-        if shown then finish(body,shown.offset) end
-    end)
-    hint=r.hint or body:CreateFontString(nil,"OVERLAY","GameFontHighlight")
-    r.hint=hint
-    hint:ClearAllPoints()
-    hint:SetPoint("TOPLEFT",body,"TOPLEFT",288,-body.y)
-    hint:SetWidth(v.width-288) hint:SetHeight(25) hint:Show()
     v.offset=body.y
-    body.y=body.y+30
     clip:ClearAllPoints()
     clip:SetPoint("TOPLEFT",body,"TOPLEFT",6,-body.y)
-    local function stopPan() canvas:SetScript("OnUpdate",nil) end
-    canvas:SetScript("OnMouseUp",stopPan)
-    canvas:SetScript("OnHide",stopPan)
-    canvas:SetScript("OnMouseDown",function(_,key)
-        if key~="LeftButton" or not v.movable then return end
+    local press,last
+    local function stopPan()
+        canvas:SetScript("OnUpdate",nil)
+        press=nil
+    end
+    local function move()
+        if not press then return end
         local x,y=GetCursorPosition()
-        local cx,cy=v.view.centerX,v.view.centerY
-        canvas.lastX,canvas.lastY=x,y
+        local scale=canvas:GetEffectiveScale()
+        local dx,dy=(x-press.x)/scale,(y-press.y)/scale
+        if not v.moved and dx*dx+dy*dy<16 then return end
+        if press.dx==dx and press.dy==dy then return end
+        press.dx,press.dy=dx,dy
+        v.moved=true
+        camera.x,camera.y=press.cx-dx/v.view.zoom,press.cy+dy/v.view.zoom
+        draw()
+    end
+    v.down=function(f,key)
+        if key~="LeftButton" then return end
+        local x,y=GetCursorPosition()
+        press={x=x,y=y,cx=v.view.centerX,cy=v.view.centerY}
+        v.moved=false
         canvas:SetScript("OnUpdate",function()
             if InCombatLockdown() or IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then return stopPan() end
-            local a,b=GetCursorPosition()
-            local scale=canvas:GetEffectiveScale()*v.view.zoom
-            if a==canvas.lastX and b==canvas.lastY then return end
-            canvas.lastX,canvas.lastY=a,b
-            camera.x,camera.y=cx-(a-x)/scale,cy+(b-y)/scale
-            update(draw)
+            update(move)
         end)
-    end)
+    end
+    v.up=function(f,key)
+        if not press or key~="LeftButton" then return end
+        update(move)
+        stopPan()
+        if f==canvas and not v.moved then
+            local now=GetTime()
+            if last and now-last<.4 then
+                camera.zoom,camera.x,camera.y=nil,nil,nil
+                update(draw)
+                last=nil
+            else last=now end
+        else last=nil end
+    end
+    v.wheel=function(_,dy)
+        stopPan()
+        update(function()
+            local x,y=GetCursorPosition()
+            local scale=clip:GetEffectiveScale()
+            local a=v.view
+            local z=clamp(a.zoom*1.25^dy,fit,3)
+            if z==a.zoom then return end
+            local dx=x/scale-clip:GetLeft()-v.width/2
+            local dy=clip:GetTop()-y/scale-v.height/2
+            camera.x=a.centerX+dx*(1/a.zoom-1/z)
+            camera.y=a.centerY+dy*(1/a.zoom-1/z)
+            camera.zoom=z
+            draw()
+        end)
+    end
+    clip:SetScript("OnMouseWheel",v.wheel)
+    canvas:SetScript("OnMouseDown",v.down)
+    canvas:SetScript("OnMouseUp",v.up)
+    canvas:SetScript("OnHide",stopPan)
     local function reveal(key)
         local p=v.pins[key]
         local a=v.view
+        camera.zoom=math.max(1,a.zoom)
         camera.x,camera.y=(p.x-a.x)/a.zoom,(p.y-a.y)/a.zoom
         draw()
         p=v.pins[key]
         highlight(v,p)
-        finish(body,v.offset+30+p.y-body.scroll:GetHeight()/2)
+        finish(body,v.offset+p.y-body.scroll:GetHeight()/2)
     end
     v.reveal=function(key) update(function() reveal(key) end) end
     draw()
@@ -344,13 +356,15 @@ local function release(only)
     for i,r in pairs(regions) do
         if r.v and (not only or i==only) then
             r.clip:Hide()
-            if r.hint then r.hint:Hide() end
+            r.clip:SetScript("OnMouseWheel",nil)
+            r.canvas:SetScript("OnMouseUp",nil)
             r.canvas:SetScript("OnUpdate",nil)
             r.canvas:SetScript("OnMouseDown",nil)
             r.v.reveal=nil
             for _,card in ipairs(r.cards) do
                 card.record=nil
                 for _,b in ipairs(card.pools.Button or {}) do
+                    b:SetScript("OnMouseWheel",nil) b:SetScript("OnMouseDown",nil) b:SetScript("OnMouseUp",nil)
                     b:SetScript("OnEnter",nil) b:SetScript("OnLeave",nil) b:SetScript("OnClick",nil)
                 end
             end
@@ -393,7 +407,7 @@ local function article()
             if not related then paragraph("См. также",gold) related=true end
             action("Открыть "..H.pages[block.link].title,function() navigate({id=block.link}) end)
         elseif block.diagram then
-            paragraph("Пример • заголовок ноды открывает статью",gold)
+            paragraph("Тяните для перемещения · колесо меняет масштаб",gold)
             i=i+1
             local pool=body.pools.Button
             local used,y=pool and pool.used or 0,body.y
@@ -672,7 +686,7 @@ function H.Debug()
         for _,r in ipairs(regions) do
             local v=r.v
             if v then
-                local y=v.offset+30-body.scroll:GetVerticalScroll()
+                local y=v.offset-body.scroll:GetVerticalScroll()
                 if not chosen or y<body.scroll:GetHeight() and y+v.height>0 then chosen=r end
             end
         end

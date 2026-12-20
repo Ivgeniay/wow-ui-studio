@@ -87,7 +87,7 @@ for _,key in ipairs(S.Keys(G.defs)) do
     article("Альманах нод",key,key,d.manual.description)
     local p=pages[key]
     p.category=d.section
-    p.index=d.search
+    p.index=d.search.." "..(({["Log.Boolean"]="записать результат проверки",["On.AuraRemoved"]="снятие эффекта",["Variable.Changed"]="изменение счётчика"})[key] or "")
 end
 function H.matches(p,q)
     if p.category and not p.indexed then
@@ -107,11 +107,56 @@ local meanings={
     Click={exec="запускает обработчик клика",mouse="имя кнопки мыши, например LeftButton",
         object="ссылка на объект, по которому кликнули"}
 }
+local glossary={
+    previous="предыдущее значение",version="номер обновления",present="есть данные",
+    a="первый операнд",b="второй операнд",condition="условие выбора ветви",yes="при true",no="при false",
+    enter="импульс запуска от события или действия",next="продолжение после выполнения",exec="старт ветки при событии",
+    first="первая ветка",second="после первой ветки",done="после перебора",body="для каждого элемента",
+    item="текущий элемент",index="позиция с единицы",count="число элементов",source="исходная коллекция",
+    record="исходная запись",compare="образец для проверки поля",found="есть ли совпадение",guid="уникальный код участника",
+    field="поле записи",kind="тип данных",var="переменная графа или сцены",target="цель в сцене",
+    available="получены ли данные",status="состояние источника",fallback="замена при отсутствии данных",
+    useFallback="разрешить замену",filter="вид эффекта",unit="персонаж или цель",spellId="номер заклинания",
+    prefix="перед числом",suffix="после числа",precision="знаков после запятой",descending="сначала большие",
+    channel="куда предложить публикацию",op="условие отбора",min="нижняя граница",max="верхняя граница",
+    message="текст вопроса",title="заголовок вопроса",cancelled="окно закрыто",confirmed="ответ да",declined="ответ нет",
+    oldCount="прежний размер группы",newCount="новый размер группы",countChanged="изменилось ли число участников",
+    SourceGuid="уникальный код источника",DestGuid="уникальный код получателя",SourceName="имя источника",
+    DestName="имя получателя",SourceIsGroupMember="источник в группе в момент приёма",
+    SpellID="номер заклинания",SpellName="название заклинания",Amount="величина в очках",EffectiveAmount="полезное лечение в очках",
+    Critical="критическое попадание",Overkill="избыточный урон в очках",Overhealing="избыточное лечение в очках",
+    Kind="вид события",Subevent="исходное событие журнала",Timestamp="метка времени в секундах"
+}
+local function meaning(key,k,dir)
+    if meanings[key] and meanings[key][k] then return meanings[key][k] end
+    if k=="key" then return key:find("^Map") and "ключ строки словаря" or "метка связи вопроса с ответом" end
+    if k=="value" then return dir==">" and "результат для следующей ноды" or dir=="<" and "данные из выхода того же типа" or "постоянное значение" end
+    if k:match("Available$") then return "true, если известно поле "..k:gsub("Available$","") end
+    return assert(glossary[k],k)
+end
+local function instructions(v,add)
+    local names,items,wires={},{},{}
+    for i,n in ipairs(v.g.nodes) do
+        local label=i..". "..n.type
+        names[n.id]=i
+        for _,k in ipairs(S.Keys(n.config)) do
+            local val=n.config[k]
+            if k=="var" then val=v.defs[n.id].variable.name end
+            label=label.." "..k.."="..(val=="" and "выберите в редакторе" or w.Bindings.Describe(val))
+        end
+        items[i]=label
+    end
+    for i,e in ipairs(v.g.edges) do
+        wires[i]=names[e.from].."."..e.out.." → "..names[e.to].."."..e.input
+    end
+    add("В Edit добавьте в граф Behavior (программы объекта) следующие ноды. "..table.concat(items," · "))
+    add("Соедините порты по номерам нод. "..table.concat(wires," · "))
+end
 local function card(p,entry)
     local key=p.id
     local v=entry.sample or H.Example(key)
     local d=v.defs[v.main]
-    local blocks={d.section.." / "..key.." • v"..d.version,p.blocks[1],
+    local blocks={p.blocks[1],
         d.subscribe and "Событие • работает при активном Behavior в Play." or d.run and
         "Действие • выполняется при поступлении Exec." or "Данные • вычисляются при чтении выхода."}
     local function add(b) blocks[#blocks+1]=b end
@@ -124,11 +169,23 @@ local function card(p,entry)
         if f.component then setting=" • "..f.component.." в той же сцене" end
         local default=description(defaults[k])
         if k=="var" and d.variable then actual=d.variable.name.." ("..d.scope..", "..S.Label(v.data,d.variable.type)..")" end
-        add(k.." • "..f.type.." • "..(default=="" and "пусто" or default)..setting.." • пример "..description(actual))
+        add(k.." — "..meaning(key,k).." • "..f.type.." • по умолчанию "..(default=="" and "пусто" or default)..setting.." • пример "..description(actual))
     end
     local first=v
     if key=="Click" then first=H.Fragment(v,1,1,{{5,5}}) end
     add(diagram(first))
+    instructions(v,add)
+    if key=="Log.Boolean" then
+        add("Соедините Start.exec → Log.Boolean.enter и Boolean(true).value → Log.Boolean.value. В Play откройте /wuis graphs, выберите ID Behavior. В конце снимка найдите trace (журнал выполнения), строку с ID ноды и Log true. В Edit замените true на false и снова перейдите в Play. Log false означает отрицательный ответ. Если строки нет, проверьте запуск, провод enter и обновите снимок.")
+    elseif key=="On.AuraRemoved" then
+        add("Выберите вместо 21562 ID своего эффекта и дождитесь снятия в Play. SourceGuid обозначает наложившего, DestGuid — получателя. GUID — уникальный код персонажа. AND пропускает совпадение только при известном SpellID. По yes ищите код получателя в Log. Для своего индикатора добавьте проверку DestGuidAvailable и сравнение DestGuid с нужным кодом через Equal.String перед UI.Visible(false).")
+    elseif key=="Map.Upsert" then
+        add("Создайте тип Игрок с Damage (Number, 0), Name (String, Аня) и Active (Boolean, true). Данные — Map<String,Игрок>, Входvalue — Игрок. После Start проверьте через Map.Count и Log.Number на next, что строка одна.")
+    elseif key=="Chat.PreviewList" or key=="Chat.Preview" then
+        add("Назначьте Click обычной кнопке. Для списка добавьте строку Лис через List.Append по Start. В Play нажмите кнопку и проверьте текст Лис в окне LOCAL. Пустой список даст сообщение об отсутствии данных. Закройте окно.")
+    end
+    add("Перейдите в Play. "..(d.evaluate and "Start запишет вычисленный результат в переменную Итог." or d.subscribe and "Вызовите событие и проверьте строку Log." or "Проследите выполнение от входа enter.").." Откройте /wuis graphs и выберите ID Behavior. Exec передаёт управление. false и 0 — значения. При available или …Available = false данные неизвестны, проверьте флаг через Branch.")
+    if d.subscribe then add("События поступают только во время активности. При переполнении очереди возможны пропуски. Ищите INCOMPLETE в диагностике.") end
     if key=="Variable.Changed" then
         local wire=v.g.edges[2]
         if not entry.sample then
@@ -144,7 +201,7 @@ local function card(p,entry)
             local kind=fields[k]
             local requirement=dir==">" and "Выход" or d.literal and d.literal[k] and "Вход с default" or "Обязательный вход"
             add({port=v.main..dir..k,label=requirement.." • "..k.." • "..S.Label(v.data,kind)
-                ..(meanings[key] and meanings[key][k] and " — "..meanings[key][k] or ""),target=first})
+                .." — "..meaning(key,k,dir)..(requirement=="Вход с default" and " "..description(defaults[k]) or ""),target=first})
         end
     end
     if key=="Click" then

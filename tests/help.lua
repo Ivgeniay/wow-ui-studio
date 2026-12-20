@@ -169,7 +169,7 @@ local function cards(r)
                     local port=v.ports[f.record.id][j-1]
                     assert(b.label.Text==port.key and port.button==b)
                     close(port.y,(-f.dy-b.dy+b.Height/2)*f.Scale)
-                    close(port.x,(f.dx+(port.output and 200 or 0))*f.Scale)
+                    close(port.x,(f.dx+(port.output and f.Width or 0))*f.Scale)
                 end
             end
         end
@@ -203,9 +203,8 @@ for _,id in ipairs({"Variable.Changed","Click","Variable.Changed"}) do
         pin.scripts.OnLeave(pin)
         body.scroll.scripts.OnMouseWheel(body.scroll,-100)
         click(body,findButton(body,"Выход • value").tip)
-        local y=v.offset+30+v.pins["demo-1>value"].y-body.scroll.offset
+        local y=v.offset+v.pins["demo-1>value"].y-body.scroll.offset
         assert(y>=0 and y<body.scroll.Height)
-        cards(r)
         assert(w.Command("help debug") and messages[#messages]:find("pin text"))
     end
 end
@@ -256,34 +255,52 @@ assert(H.Open("damage") and root.forward.disabled)
 local first,second=r.v,H.regions[2].v
 local z,x0,y0=first.view.zoom,first.view.x,first.view.y
 local zx,xx,yy=second.view.zoom,second.view.x,second.view.y
-click(body,"+")
-click(body,"−")
-close(first.view.x,x0) close(first.view.y,y0)
-click(body,"+") click(body,"+") click(body,"+")
-assert(first.movable and findButton(body,"+").disabled)
 local c=r.canvas
-cursor(0,0) c.scripts.OnMouseDown(c,"LeftButton")
-cursor(9000,-9000) c.scripts.OnUpdate()
-close(first.view.x+first.left*first.view.zoom,10)
-close(first.view.y+first.top*first.view.zoom,10)
-cursor(-9000,9000) c.scripts.OnUpdate()
-close(first.view.x+(first.left+first.wide)*first.view.zoom,first.width-10)
-close(first.view.y+(first.top+first.tall)*first.view.zoom,first.height-10)
+local function wheel(d) r.clip.scripts.OnMouseWheel(r.clip,d) end
+local pin=first.allPins[1].button
+local function point()
+    local a=first.view
+    local x,y=GetCursorPosition()
+    return (x/r.clip:GetEffectiveScale()-r.clip:GetLeft()-a.x)/a.zoom,(r.clip:GetTop()-y/r.clip:GetEffectiveScale()-a.y)/a.zoom
+end
+cursor(120,120)
+local px,py=point()
+for i=1,10 do
+    pin.scripts.OnMouseWheel(pin,1)
+    local a,b=point()
+    close(a,px) close(b,py)
+    wheel(-1)
+end
+close(first.view.x,x0) close(first.view.y,y0)
+wheel(1)
+local title=r.cards[1].pools.Button[1]
+cursor(0,0) title.scripts.OnMouseDown(title,"LeftButton")
+cursor(45,-38) c.scripts.OnUpdate()
+local x1,y1=first.view.x,first.view.y
+cursor(-45,38) c.scripts.OnUpdate()
+assert(first.view.x<x1 and first.view.y<y1)
+title.scripts.OnMouseUp(title,"LeftButton")
+title.scripts.OnClick(title)
+assert(H.current=="damage")
+c.scripts.OnMouseDown(c,"LeftButton")
 IsMouseButtonDown=function() return false end
 c.scripts.OnUpdate()
 IsMouseButtonDown=nil
-assert(not c.scripts.OnUpdate and H.current=="damage")
+assert(not c.scripts.OnUpdate)
+local clock=GetTime
+GetTime=function() return 1 end
 for i=1,2 do
-    click(body,"Вписать")
-    close(first.view.zoom,z) close(first.view.x,x0) close(first.view.y,y0)
-    close(second.view.zoom,zx) close(second.view.x,xx) close(second.view.y,yy)
+    c.scripts.OnMouseDown(c,"LeftButton") c.scripts.OnMouseUp(c,"LeftButton")
 end
-r.clip.scripts.OnMouseWheel(r.clip,-1)
-assert(body.scroll.offset==52)
-click(body,"Раскрыть")
-assert(not H.tree.scroll.shown and r.v.width>first.width)
-click(body,"Свернуть")
-assert(H.tree.scroll.shown)
+GetTime=clock
+close(first.view.zoom,z) close(first.view.x,x0) close(first.view.y,y0)
+close(second.view.zoom,zx) close(second.view.x,xx) close(second.view.y,yy)
+for _,id in ipairs({"On.AuraRemoved","On.Damage"}) do
+    assert(H.Open(id))
+    cards(r)
+    assert(r.v.view.zoom<.9)
+end
+assert(H.Open("damage"))
 body.scroll:SetVerticalScroll(body.starts[3]+7)
 drag(root.divider,-80,0)
 close(body.scroll.offset,body.starts[3]+7)
@@ -310,13 +327,13 @@ H.Resize()
 assert(H.Open("layout"))
 textTest()
 assert(H.Open("Variable.Changed"))
-click(body,"+")
+wheel(1)
 click(body,findButton(body,"Выход • version").tip)
 local port=r.v.pins["demo-1>version"]
-local cy=r.v.offset+30+port.y-body.scroll.offset
+local cy=r.v.offset+port.y-body.scroll.offset
 assert(port.x>=0 and port.x<=r.v.width and cy>0 and cy<body.scroll.Height)
 rendererFault=true
-click(body,"+")
+wheel(1)
 assert(not r.v and lines(body):find("Log.Number.value",1,true))
 assert(H.Open("Click"))
 check()

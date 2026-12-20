@@ -62,7 +62,7 @@ for _,key in ipairs(S.Keys(G.defs)) do
     assert(count>0,key)
 end
 for _,p in ipairs(H.order) do if not p.category then blocks({id=p.id}) end end
-for q,id in pairs({Click="Click",mouse="Click",object="Click",["мышь"]="Click",["Map.Upsert"]="Map.Upsert",
+for q,id in pairs({Click="Click",mouse="Click",object="Click",["записать результат проверки"]="Log.Boolean",["снятие эффекта"]="On.AuraRemoved",["изменение счётчика"]="Variable.Changed",["мышь"]="Click",["Map.Upsert"]="Map.Upsert",
     ["УРОН"]="damage",["прозрачность"]="alpha"}) do assert(H.matches(H.pages[id],q),q) end
 check(H.Click())
 check(H.Alternatives())
