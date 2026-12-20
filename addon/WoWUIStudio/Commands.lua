@@ -28,6 +28,7 @@ local function status(data)
 end
 
 function studio.Command(message)
+    if message:match("^%s*help%s*$") then return studio.Help.Open() end
     if message=="dialogs" then return studio.Dialogs.Report() end
     local view=message:match("^views%s*(%S*)$")
     if view then return studio.Views.Report(view) end

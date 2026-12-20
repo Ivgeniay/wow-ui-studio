@@ -1,0 +1,158 @@
+local w=WoWUIStudio
+local H,E,G,S=w.Help,w.Editor,w.Graph,w.State
+local pages,order={},{}
+H.pages,H.order=pages,order
+local function article(section,id,title,...)
+    local p={id=id,title=title,section=section,blocks={...}}
+    pages[id]=p
+    order[#order+1]=p
+end
+local function link(id) return {link=id} end
+local function diagram(v) return {diagram=v} end
+article("Начало работы","home","Своя панель здоровья",
+    "Версия 0.11.1 • Вне боя введите /wuis edit. Нажмите + Сцена, задайте имя и загрузите сцену. Нажмите + Объект. В Transform задайте размер 240 x 30 и примените.",
+    "Добавьте ProgressBar. Укажите min 0, max 100. У value нажмите + Связь, выберите Unit.Health.Percent, unit player и прямое преобразование. Нажмите «Применить связь».",
+    "Создайте дочерний объект с Text. Свяжите text с тем же источником, выберите NumberText, precision 0 и suffix %. Подтвердите. В Play при половине здоровья ожидайте половину полосы и 50%.",
+    "Настройки сохраняются при подтверждении. Выполните /reload, откройте Edit и найдите сцену по имени. Если окна сместились, /wuis resetui восстановит компоновку и отменит черновики.",link("color"))
+article("Сцены и проект","scenes","Активность, ресурсы и удаление",
+    "Галочка объекта хранит его собственную активность. Выключите предка и посмотрите причину приглушения ребёнка. Изоляция в меню «Вид» показывает выбранную ветвь для редактирования.",
+    "Выгрузка сцены останавливает подписки и освобождает состояние. После загрузки снова действуют defaults. В Проекте выберите граф, тип или шаблон и проверьте «Где используется». Изменения общего ресурса затронут всех его владельцев.",
+    "Для удаления выберите сцену или объект в дереве, прочтите план зависимостей. Разрешите каждую внешнюю ссылку или отмените. После подтверждения понадобится резервная копия для восстановления.",link("commands"))
+article("Верстка","layout","Transform и размер на Canvas",
+    "В Transform задайте Anchor и Pivot в долях 0…1. При центральной привязке позиция 0, 0 совпадает с центром родителя. Pivot определяет точку опоры, scale умножает локальный размер.",
+    "Потяните нижний правый угол. Размер показан до масштабирования. При Stretch X размер равен ширине зоны между anchors плюс Size Delta X. Для родителя 300 и delta −20 получится 280. Отпустите ЛКМ для сохранения или нажмите Esc.",
+    "Layout размещает детей по порядку. Задайте направление, размер, отступы и интервал в родителе. У управляемого ребёнка перемещение вручную заблокировано.",link("alpha"))
+article("Компоненты","alpha","Почему у дочернего элемента 25% • прозрачность",
+    "Создайте два вложенных объекта с Shape, группа 100%. В обеих заливках задайте A = 0.5. Включите у родителя «Передавать альфу детям» и примените.",
+    {alpha=true},
+    "Заливка родителя 50%. Ребёнок получает 0.5 и умножает на собственные 0.5 один раз. Итог 25%. Выключите передачу у родителя — ребёнок снова 50%.",
+    "Frame учитывает групповую непрозрачность и передачу предков. Своя заливка действует лишь на цвет. Поэтому при Frame 100% и заливке 60% текст может оставаться ярким. В Transform группы без Shape доступна отдельная непрозрачность.",link("Set.Shape.fillColor"))
+article("Компоненты","appearance","Shape, Texture, Mask и Text",
+    "Добавьте Texture, выберите ресурс и задайте цвет. Для круглого портрета добавьте Mask после Texture. Маска действует на неё, дети не обрезаются. У Shape выберите Rounded Rectangle и радиус, затем цвет и толщину обводки.",
+    "В разделе диагностики сравните Auto и фактический метод. Для Strips возможны ступени. Даже у круга область клика прямоугольная. Альфа 0 не отменяет клики.",
+    "У Text выберите шрифт, выравнивание и цвет. Через + Связь выберите источник и преобразование. При недоступности данных проверьте резерв. У одного поля один владелец.",link("alpha"))
+article("Компоненты","input","Кнопки, клавиши и вставка ID",
+    "Для логики интерфейса добавьте Button. Для применения способности используйте SecureAction и действие spell на нужной кнопке. У KeyBinding задайте свободную клавишу и кнопку мыши. Действие выполняется только физическим вводом в Play.",
+    "Поставьте каретку в поле Spell ID. Удерживайте Shift и щёлкните нужный ранг в книге. Для Item ID выберите предмет в сумке, для объекта — строку дерева. Отпустите Shift и проверьте значение. В бою правки запрещены.",
+    "Cooldown показывает перезарядку по Spell ID, ProgressBar отображает значение между min и max. Обновление индикатора не применяет способность.",link("Click"),link("ready"))
+article("Компоненты","view","Шаблон и CollectionView",
+    "Создайте ветку строки с Text. Выберите «Создать шаблон из ветки», тип String и настройте text от Item. Сохраните шаблон. В другом объекте добавьте CollectionView и выберите этот шаблон.",
+    "Создайте переменную сцены List<String> и назначьте её источником. Задайте размер строки 24 и проверьте три примера. В Play заполните список через List.Append. При источнике Scene не назначайте второго писателя Items.",link("List.Append"))
+article("Визуальное программирование","graph","Behavior, провода и константы",
+    "Добавьте Behavior и нажмите «Создать и назначить». ПКМ по фону открывает каталог. Потяните вход или выход к совместимому порту либо отпустите в пустоте и выберите противоположный порт. Esc отменяет.",
+    "Exec задаёт порядок действий. Data вычисляется при чтении в текущем событии. Вход данных принимает один источник. Несколько выходов Exec могут входить в один enter. Для двух действий подряд используйте Sequence.",
+    "Выберите Number, введите значение и нажмите Enter или покиньте поле. На карточке проверьте принятое число. Esc возвращает прежнее. Циклы проводов запрещены. Пределы документа — 128 узлов и 384 связи.",link("groups"),link("counter"))
+article("Визуальное программирование","state","Переменные, записи и коллекции",
+    "Откройте Граф → Types / Variables. В Types создайте Record Игрок и поле Damage типа Number. В Scene Variables создайте Statistics типа Map<String, Игрок>. Задайте defaults до запуска.",
+    "Scene доступна объектам сцены, Instance относится к назначению Behavior. После выгрузки значения сбрасываются. В базе остаются декларации. Для правки записи используйте WithField и запишите копию обратно.",
+    "Коллекция содержит до 512 элементов. List начинается с 1. В ForEach обрабатывайте до 64 элементов, используйте item только в body. События журнала обрабатываются в порядке поступления внутри Behavior. Уведомления состояния могут объединяться.",link("Map.Upsert"),link("damage"))
+article("Визуальное программирование","groups","Отключение группы",
+    "Режим → Рамка. Выделите ветвь A с Start, String и Set.Text.text, выберите Группы, задайте имя A и объедините. Снимите флаг на рамке. Создайте такую же ветвь B со строкой «Второй» и тем же target.",
+    "В Play только B запишет «Второй». В Edit выключите B, затем включите A. При одновременной записи из разных групп включение отклоняется. Для перемещения выберите группу и тяните заголовок узла.",
+    "Отключённый участок останавливает Exec на границе. Если выключить только String, у активного Set.Text.text пропадёт обязательный value. Найдите порт в «Подробнее». Подключите другой источник или верните String. При наличии явного значения входа используется оно.",
+    "Команда «Разгруппировать» сохраняет узлы и провода. Удаление выделения требует подтверждения.",link("Set.Text.text"))
+article("Рецепты","counter","Счётчик по клику",
+    "На одном объекте создайте Text, Button и Behavior. В графе объявите Instance Counter типа Number с default 0. Подайте Variable.Get(Counter).value на Add.a, Number 1 на b. Соедините Add.value с Variable.Set(Counter).value, Click.exec с enter.",
+    "Соедините Start.exec и Variable.Changed(Counter).exec с Set.Text.text.enter. Подайте Get(Counter).value в NumberText.value, precision 0, выход value в Set.Text.text.value. В Play два клика покажут 2.",link("Click"),link("Add"))
+article("Рецепты","color","Красный текст при низком здоровье",
+    "На объекте с Text и Behavior соедините Watch.Unit.Health.Percent.exec с Set.Text.color.enter. unit = player. Соедините value с Less.a, Number 30 с b. Less.value → BooleanColor.value, yes красный, no белый. Выход value → Set.Text.color.value. При 25% текст красный. Снимите конкурирующую Binding цвета.",link("Watch.Unit.Health.Percent"))
+article("Рецепты","ready","Готовность способности",
+    "У Texture задайте Spell ID изученной способности. В графе Watch.Spell.Cooldown.Ready задайте тот же spellId. Соедините exec с Set.Texture.color.enter. value → BooleanColor.value, yes белый, no серый. Выход value → Set.Texture.color.value. При недоступности включите useFallback и задайте false. Индикатор серый до готовности.",link("Watch.Spell.Cooldown.Ready"))
+article("Рецепты","damage","Почему список урона обновляется",
+    "В Edit откройте /wuis statsdemo create, затем Проект → Графы → View / Урон. В Events + Report событие On.Damage проходит проверки SourceIsGroupMemberAvailable, SourceIsGroupMember и AmountAvailable. Для положительного Amount сумма игрока обновляется через Map.Upsert по GUID.",
+    "В View первый Start заполняет список. Далее Variable.Changed(Statistics) обновляет его при изменении карты. Оба exec входят в один Variable.Set(Rows1).enter.",
+    {damage=1},
+    "У той же записи вход value получает результат фильтра Damage > 0 и сортировки по Damage с descending = true. Вход compare подключён к Number 0.",
+    {damage=2},
+    "Демонстрационные суммы A=100, B=150, C=0 дают строки B, A. В обеих схемах один писатель Rows1. Второй создавать не нужно. У List проверьте переменную Rows1 и шаблон строки.",link("List.FilterByField"),link("report"))
+article("Рецепты","reset","Смена состава и подтверждение очистки",
+    "В Events + Report найдите On.GroupChanged.exec → Chat.Cancel.enter → next → Branch.enter. Подайте countChanged в condition. Из yes перейдите в Dialog.Confirm.enter с key confirm.",
+    "У On.DialogResult укажите тот же key. Соедините exec и confirmed с enter и condition нового Branch. Только yes запускает Chat.Cancel, List.Clear(Report), Map.Clear(Statistics) и сброс флагов по next. Отказ сохранит суммы. Подтверждение уничтожит данные сессии.",link("On.DialogResult"))
+article("Рецепты","report","Предпросмотр отчёта и топ-3",
+    "В графе Events + Report найдите List.Take перед List.ForEach. Смените count с 5 на 3 и нажмите Enter. Подключение List.Take.value → List.ForEach.source сохраняется.",
+    "Клик «Отчёт» очищает Report, добавляет заголовок, затем в body через List.Append добавляет строки. Из done переходите к Branch с условием List.Count(Report) > 1. Из yes в Chat.PreviewList.enter, Variable.Get(Report).value → value.",
+    "При LOCAL проверьте заголовок и максимум три строки без отправки. Отправка показанной страницы в группу требует физической кнопки «Отправить». Смена адресатов может отменить запрос.",link("Chat.PreviewList"))
+article("Отладка","debug","От события до строки",
+    "Выберите Behavior → Открыть граф → узел → Диагностика → Наблюдать. В Play воспроизведите событие. Введите /wuis graphs и выберите ID Behavior. Обновите снимок. В Edit откройте тот же узел, проверьте номер события и значение у связи.",
+    "Нет данных означает отсутствие наблюдения. 0 и false — полученные значения. При Unavailable проверьте available, status и fallback. При конфликте проверьте Binding, второго Behavior и группы. «Подробнее» открывает выделяемый текст ошибки.",
+    "Нет строк урона — проверьте загрузку сцены, On.Damage, членство, Statistics, фильтр и Rows1. При INCOMPLETE часть событий потеряна. Уменьшите нагрузку и начните новую сессию. Глубина до 48, до 256 операций на событие.",link("damage"))
+article("Команды","commands","Команды /wuis",
+    "/wuis — версия. /wuis core — статус. /wuis help — это окно. /wuis edit — переключение редактора. /wuis play — выход. /wuis resetui — сброс окон с потерей черновиков.",
+    "/wuis components — типы. /wuis graphs — снимок. /wuis views — списки. /wuis shapes — методы. /wuis bindings — наблюдения. /wuis dialogs — запросы. Для /wuis layout укажите фактический ID объекта после пробела.",
+    "В Edit вне боя /wuis statsdemo create создаёт статистику. /wuis shapedemo create — лаборатория форм. /wuis reportdemo create — отчёты. Сначала сохраните резервную копию. remove открывает удаление примера. Чат требует отдельного подтверждения.",link("home"))
+for _,key in ipairs(S.Keys(G.defs)) do
+    local d=G.defs[key]
+    article("Альманах нод",key,key,d.manual.description)
+    local p=pages[key]
+    p.category=d.section
+    p.index=d.search
+end
+function H.matches(p,q)
+    if p.category and not p.indexed then
+        local sample=H.Example(p.id)
+        p.index=p.index.." "..E.portSummary(sample.defs[sample.main])
+        p.indexed=true
+    end
+    return E.lower(p.title.." "..p.section.." "..(p.index or "").." "..p.blocks[1]):find(E.lower(q),1,true)
+end
+local function card(p,entry)
+    local key=p.id
+    local v=entry.sample or H.Example(key)
+    local d=v.defs[v.main]
+    local blocks={d.section.." / "..key.." • v"..d.version,p.blocks[1],
+        d.subscribe and "Событие • работает при активном Behavior в Play." or d.run and
+        "Действие • выполняется при поступлении Exec." or "Данные • вычисляются при чтении выхода."}
+    local function add(b) blocks[#blocks+1]=b end
+    local description=w.Bindings.Describe
+    local defaults=G.Config(d)
+    for _,k in ipairs(S.Keys(d.fields)) do
+        local f=d.fields[k]
+        local actual=G.Find(v.g,v.main).config[k]
+        local setting=f.choices and " • "..table.concat(f.choices,", ") or ""
+        if f.component then setting=" • "..f.component.." в той же сцене" end
+        local default=description(defaults[k])
+        add(k.." • "..f.type.." • "..(default=="" and "пусто" or default)..setting.." • пример "..description(actual))
+    end
+    local first=v
+    if key=="Click" then first=H.Fragment(v,1,1,{{5,5}}) end
+    add(diagram(first))
+    for _,dir in ipairs({"<",">"}) do
+        local fields=dir=="<" and d.inputs or d.outputs
+        for _,k in ipairs(S.Keys(fields)) do
+            local kind=fields[k]
+            local requirement=dir==">" and "Выход" or d.literal and d.literal[k] and "Вход с default" or "Обязательный вход"
+            add({port=v.main..dir..k,label=requirement.." • "..k.." • "..S.Label(v.data,kind),target=first})
+        end
+    end
+    if key=="Click" then
+        add("ЛКМ даёт LeftButton. Сравните mouse через Equal.String с этой строкой и подайте результат на Branch.condition. По yes запишите object в переменную Источник типа ObjectRef. Для ПКМ получите RightButton и ветвь no.")
+        add(diagram(H.Click()))
+    end
+    local related={}
+    for _,n in ipairs(v.g.nodes) do
+        if n.type~=key and not related[n.type] then related[n.type]=true add(link(n.type)) end
+    end
+    local recipes={Map="damage",List="damage",Chat="report",Variable="counter",UI="view",Group="reset",
+        Components="color",Record="state",["Game Data"]="ready",Events="debug"}
+    add(link(key=="Click" and "counter" or recipes[d.category] or "graph"))
+    return blocks
+end
+function H.blocks(entry)
+    local p=assert(pages[entry.id])
+    if p.category then return card(p,entry) end
+    if p.id~="damage" then return p.blocks end
+    local v=H.Damage()
+    local blocks={}
+    for i,b in ipairs(p.blocks) do
+        if type(b)=="table" and b.damage==1 then b=diagram(H.Fragment(v,1,3,{{265,52},{6,5},{6,90}}))
+        elseif type(b)=="table" and b.damage==2 then
+            b=diagram(H.Fragment(v,1,8,{{500,261},{0,0},{0,0},{5,8},{250,8},{500,8},{748,125},{250,125}}))
+            table.remove(b.diagram.g.nodes,3)
+            table.remove(b.diagram.g.nodes,2)
+            table.remove(b.diagram.g.edges,2)
+            table.remove(b.diagram.g.edges,1)
+        end
+        blocks[i]=b
+    end
+    return blocks
+end

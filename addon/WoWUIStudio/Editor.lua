@@ -281,6 +281,8 @@ local function setup()
                 E.canvas()
             end)
     end)
+    local help=E.button(bar,358,116,"Справка",function() w.Help.Open() end)
+    help.layoutSelector=true
     bar.y=61
     E.status=E.button(bar,6,354,"",function() E.details(E.status.tip) end)
     E.button(bar,364,110,"Подробнее",function() E.details(E.status.tip) end)
@@ -397,6 +399,7 @@ local function resume()
     if not ok then DEFAULT_CHAT_FRAME:AddMessage("WUIS • Не восстановлены клавиши: "..err) end
 end
 function E.close(combat)
+    w.Help.Close(true)
     if not E.open then return "Play" end
     E.pendingInputs,E.layoutDirty=nil,nil
     E.hideOptions()

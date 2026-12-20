@@ -60,7 +60,7 @@ end
 local function editor(f)
     local e=WoWUIStudio.Editor
     while f do
-        if f==e.root or f==e.layer then return true end
+        if f==e.root or f==e.layer or WoWUIStudio.Help and f==WoWUIStudio.Help.root then return true end
         f=f.Parent
     end
 end

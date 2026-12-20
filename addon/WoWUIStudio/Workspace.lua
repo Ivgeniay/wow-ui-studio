@@ -18,6 +18,12 @@ local function layout(saved)
     local w,h=viewport()
     local t={version=1}
     if not plain(saved) or saved.version~=1 then saved={} end
+    if plain(saved.help) then
+        t.help={}
+        for _,k in ipairs({"width","height","x","y","left"}) do
+            if number(saved.help[k]) then t.help[k]=saved.help[k] end
+        end
+    end
     local mode=saved.outlines
     t.outlines=(mode==2 or mode==3) and mode or 1
     for _,key in ipairs(keys) do
@@ -194,6 +200,7 @@ function E.toggleWindow(key)
     save()
 end
 function E.resetUI()
+    WoWUIStudio.Help.Close(true)
     if not plain(WoWUIStudioDB) then return "База WUIS недоступна" end
     WoWUIStudioDB.editorWorkspace=layout()
     local message="Компоновка редактора сброшена. Пользовательские сцены не затронуты."

@@ -112,6 +112,7 @@ local function card(v,n,x,y,z,index,inputs,outputs)
         b.tip=port.key.." • "..S.Label(v.data or E.data,port.kind)
         local rgb=colors[port.kind] or {.8,.8,.8}
         E.tint(b,rgb[1]*.32,rgb[2]*.32,rgb[3]*.32)
+        b.normal={rgb[1]*.32,rgb[2]*.32,rgb[3]*.32}
         b.text:SetTextColor(unpack(rgb))
         port.button=b
         widget(b,n,port,v)
@@ -181,7 +182,9 @@ return function(v)
         if a and b then
             alpha=(v.members[a.id] and not v.members[a.id].enabled or v.members[b.id] and not v.members[b.id].enabled) and .28 or 1
             if v.hot and v.hot~=a and v.hot~=b then alpha=.18 end
+            if v.readOnly then e.first=used+1 end
             wire(v,a,b)
+            if v.readOnly then e.last=used end
             alpha=1
         end
     end

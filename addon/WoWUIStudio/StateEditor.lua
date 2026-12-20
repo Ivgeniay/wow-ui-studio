@@ -15,6 +15,7 @@ local function types(collections)
     for _,t in ipairs(S.Keys(S.builtins)) do add(t) end
     return list
 end
+E.catalogTypes=types
 local function display(value)
     if type(value)=="table" then return table.concat(value,", ") end
     return tostring(value)

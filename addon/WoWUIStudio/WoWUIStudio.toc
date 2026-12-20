@@ -49,4 +49,8 @@ GraphTools.lua
 GraphEditor.lua
 TemplateEditor.lua
 Catalog.lua
+HelpExamples.lua
+Almanac.lua
+Manual.lua
+Help.lua
 Commands.lua
