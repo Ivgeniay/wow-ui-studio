@@ -1,6 +1,6 @@
 ## Interface: 30300
 ## Title: WoWUIStudio
-## Version: 0.11.0
+## Version: 0.11.1
 ## SavedVariables: WoWUIStudioDB
 
 Core.lua
@@ -48,4 +48,3 @@ GraphEditor.lua
 TemplateEditor.lua
 Catalog.lua
 Commands.lua
-HunterButton.lua

@@ -241,7 +241,7 @@ local function setup()
         E.fold[E.id]=nil
         E.change(P.CreateObject,true,E.scene.id,"Объект",E.object and E.id)
     end)
-    local view,examples
+    local view
     view=E.button(bar,242,112,"Вид  >",function()
         E.dropdown(view,{{1,"Выбранное"},{2,"Все"},{3,"Без контуров"},
             {4,(E.grid and "[x] " or "[ ] ").."Сетка"},{5,(E.dim and "[x] " or "[ ] ").."Приглушить фон"},
@@ -257,12 +257,6 @@ local function setup()
                 else return E.note(E.resetUI()) end
                 E.canvas()
             end)
-    end)
-    examples=E.button(bar,358,116,"Примеры  >",function()
-        E.dropdown(examples,{{1,(w.hunterEnabled and "[x] " or "[ ] ").."Кнопка охотника"}},nil,function()
-            local ok,err=w.SetHunterExample(not w.hunterEnabled)
-            E.note(ok and (w.hunterEnabled and "Пример включён" or "Пример отключён") or err)
-        end)
     end)
     bar.y=61
     E.status=E.button(bar,6,354,"",function() E.details(E.status.tip) end)

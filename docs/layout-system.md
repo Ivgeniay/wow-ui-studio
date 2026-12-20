@@ -51,7 +51,7 @@ Texture, контейнер FontString, ProgressBar, Cooldown и поверхн�
 
 Основание для единиц смещения — [RestrictedFrames.lua в FrameXML 3.3.5](https://github.com/tekkub/wow-ui-source/blob/3.3.5/FrameXML/RestrictedFrames.lua#L465-L483) и [LootFrame.lua](https://github.com/tekkub/wow-ui-source/blob/3.3.5/FrameXML/LootFrame.lua#L163-L190). Для сопоставления курсора с областью см. [GetMousePosition](https://github.com/tekkub/wow-ui-source/blob/3.3.5/FrameXML/RestrictedFrames.lua#L312-L325). Поведение Lasthavens требует отдельного сравнения до и после обновления.
 
-Миграция не считывает прежние Frames. У повреждённых, будущих и выходящих за новые пределы проектов исходные данные остаются в базе. При сбое запуска сцены исходный проект остаётся на диске до успешного сохранения. Схема 3 при загрузке не конвертируется повторно. В CreateObject и SetComponentProperties передавайте новые поля. Старые аргументы отвергаются. DB версии 1, кнопка охотника и editorWorkspace независимы.
+Миграция не считывает прежние Frames. У повреждённых, будущих и выходящих за новые пределы проектов исходные данные остаются в базе. При сбое запуска сцены исходный проект остаётся на диске до успешного сохранения. Схема 3 при загрузке не конвертируется повторно. В CreateObject и SetComponentProperties передавайте новые поля. Старые аргументы отвергаются. DB версии 1 и editorWorkspace независимы.
 
 ## Инструменты
 

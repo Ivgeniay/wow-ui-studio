@@ -21,17 +21,6 @@ local function guarded(fn)
     return result
 end
 
-function studio.ButtonSettings()
-    local db = WoWUIStudioDB
-    if type(db) ~= "table" or getmetatable(db) ~= nil then db = {} end
-    local function number(n, fallback)
-        if type(n) == "number" and n > -math.huge and n < math.huge then return n end
-        return fallback
-    end
-    local size = number(db.size, 64)
-    return {x=number(db.x, 0), y=number(db.y, 200), size=size > 0 and size or 64}
-end
-
 function P.Get()
     if project then return M.copy(project) end
     return nil, "Runtime unavailable"
@@ -79,14 +68,10 @@ function S.Load()
         studio.RegisterBuiltins()
         local db = WoWUIStudioDB
         if db == nil then
-            db = studio.ButtonSettings()
-            db.schemaVersion = 1
+            db = {schemaVersion=1}
         end
         assert(type(db) == "table" and getmetatable(db) == nil and db.schemaVersion == 1,
             "unsupported WoWUIStudioDB schema")
-        local settings = studio.ButtonSettings()
-        assert(db.x == settings.x and db.y == settings.y and db.size == settings.size,
-            "invalid button settings")
         local data = db.project
         if data == nil then
             data = {schemaVersion=1, id="project-default", name="Default",
